@@ -1262,7 +1262,7 @@ export function Modal(props: ModalProps): JSXRenderable {
                         aria-label={isFullscreen
                           ? m.exitFullscreen
                           : m.enterFullscreen}
-                        class="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
+                        class="inline-flex items-center justify-center leading-none p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
                         onMouseDown={(e: Event) => e.stopPropagation()}
                         onClick={(e: Event) => {
                           e.stopPropagation();
@@ -1278,7 +1278,7 @@ export function Modal(props: ModalProps): JSXRenderable {
                       <button
                         type="button"
                         aria-label={m.close}
-                        class="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
+                        class="inline-flex items-center justify-center leading-none p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
                         onMouseDown={(e: Event) => e.stopPropagation()}
                         onClick={() => onClose?.()}
                       >
@@ -1298,7 +1298,7 @@ export function Modal(props: ModalProps): JSXRenderable {
                     aria-label={isFullscreen
                       ? m.exitFullscreen
                       : m.enterFullscreen}
-                    class="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
+                    class="inline-flex items-center justify-center leading-none p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
                     onMouseDown={(e: Event) => e.stopPropagation()}
                     onClick={(e: Event) => {
                       e.stopPropagation();
@@ -1314,7 +1314,7 @@ export function Modal(props: ModalProps): JSXRenderable {
                   <button
                     type="button"
                     aria-label={m.close}
-                    class="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
+                    class="inline-flex items-center justify-center leading-none p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
                     onMouseDown={(e: Event) => e.stopPropagation()}
                     onClick={() => onClose?.()}
                   >
