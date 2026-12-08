@@ -370,9 +370,21 @@ function attachNativePointerOnce(root: HTMLDivElement): void {
   root.addEventListener("touchstart", onNativeTouchStart, { passive: true });
   if (typeof document !== "undefined") {
     if (swipeTouchDocBindCount === 0) {
-      document.addEventListener("touchmove", onNativeTouchMove, swipeTouchMoveOpts);
-      document.addEventListener("touchend", onNativeTouchEnd, swipeTouchEndOpts);
-      document.addEventListener("touchcancel", onNativeTouchEnd, swipeTouchEndOpts);
+      document.addEventListener(
+        "touchmove",
+        onNativeTouchMove,
+        swipeTouchMoveOpts,
+      );
+      document.addEventListener(
+        "touchend",
+        onNativeTouchEnd,
+        swipeTouchEndOpts,
+      );
+      document.addEventListener(
+        "touchcancel",
+        onNativeTouchEnd,
+        swipeTouchEndOpts,
+      );
     }
     swipeTouchDocBindCount++;
   }
@@ -396,9 +408,21 @@ function detachNativePointer(root: HTMLDivElement): void {
   if (typeof document !== "undefined" && swipeTouchDocBindCount > 0) {
     swipeTouchDocBindCount--;
     if (swipeTouchDocBindCount === 0) {
-      document.removeEventListener("touchmove", onNativeTouchMove, swipeTouchMoveOpts);
-      document.removeEventListener("touchend", onNativeTouchEnd, swipeTouchEndOpts);
-      document.removeEventListener("touchcancel", onNativeTouchEnd, swipeTouchEndOpts);
+      document.removeEventListener(
+        "touchmove",
+        onNativeTouchMove,
+        swipeTouchMoveOpts,
+      );
+      document.removeEventListener(
+        "touchend",
+        onNativeTouchEnd,
+        swipeTouchEndOpts,
+      );
+      document.removeEventListener(
+        "touchcancel",
+        onNativeTouchEnd,
+        swipeTouchEndOpts,
+      );
     }
   }
   if (activeTouchRoot === root) activeTouchRoot = null;

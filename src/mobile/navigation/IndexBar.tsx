@@ -3,11 +3,7 @@
  * 右侧字母／索引条 + 分组锚点；点击滚动，列表滚动时反标当前索引。
  */
 
-import {
-  createSignal,
-  type JSXRenderable,
-  onCleanup,
-} from "@dreamer/view";
+import { createSignal, type JSXRenderable, onCleanup } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import { isHtmlElement } from "../../shared/dom-guards.ts";
 
@@ -63,8 +59,9 @@ export function IndexBar(props: IndexBarProps): JSXRenderable {
       for (const it of items) {
         const sec = panelRefs.get(it.index);
         if (!sec) continue;
-        if (sec.offsetTop - root.offsetTop - 8 <= root.scrollTop) current = it.index;
-        else break;
+        if (sec.offsetTop - root.offsetTop - 8 <= root.scrollTop) {
+          current = it.index;
+        } else break;
       }
       if (current && current !== active.value) {
         active.value = current;
@@ -94,7 +91,6 @@ export function IndexBar(props: IndexBarProps): JSXRenderable {
     const top = el.offsetTop - root.offsetTop;
     root.scrollTo?.({ top, behavior: "smooth" });
   };
-
 
   /**
    * 外层直接返回稳定容器，侧栏高亮放在子节点 `{() => ...}`。

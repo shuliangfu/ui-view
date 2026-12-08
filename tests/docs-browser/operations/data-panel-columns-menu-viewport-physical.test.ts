@@ -21,12 +21,12 @@ describe("DataPanel columns menu viewport", () => {
         ) as HTMLElement;
         const main = document.querySelector("main") as HTMLElement;
         const r = trigger.getBoundingClientRect();
-        const targetBottom = window.innerHeight - 24;
+        const targetBottom = globalThis.innerHeight - 24;
         main.scrollTop += r.bottom - targetBottom;
       });
       const btnBox = await panel.getByTestId("dp-columns").evaluate((el) => {
         const r = el.getBoundingClientRect();
-        return { top: r.top, bottom: r.bottom, vh: window.innerHeight };
+        return { top: r.top, bottom: r.bottom, vh: globalThis.innerHeight };
       });
       expect(btnBox.bottom).toBeLessThanOrEqual(btnBox.vh);
       expect(btnBox.bottom).toBeGreaterThan(btnBox.vh - 80);

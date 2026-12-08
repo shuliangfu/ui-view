@@ -39,7 +39,7 @@ export default {
         watch: {
           paths: ["./src", "../src"],
 
-          ignore: ["node_modules", ".git", "dist", "ui-view-sources.css"],
+          ignore: ["node_modules", ".git", "dist", "ui-view-sources.css", "._*", ".DS_Store"],
         },
       },
   },

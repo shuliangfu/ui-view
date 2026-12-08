@@ -8,11 +8,7 @@
  * 否则 `sr-only`、`absolute` 等类未进产线 CSS 时，会出现原生方框+碎块/异常大的滑块等样式崩坏。
  */
 
-import {
-  createEffect,
-  createSignal,
-  type JSXRenderable,
-} from "@dreamer/view";
+import { createEffect, createSignal, type JSXRenderable } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import {
   resolveFormControlDisabled,

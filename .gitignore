@@ -25,6 +25,8 @@ out/
 
 # System
 .DS_Store
+# macOS AppleDouble / resource forks (break check, lint, and docs routing on Windows/Linux)
+._*
 Thumbs.db
 
 # Test

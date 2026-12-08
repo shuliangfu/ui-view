@@ -191,6 +191,7 @@ async function readChart(canvas: Locator) {
   });
 }
 
+/** Chart.js hit boxes / points are in canvas backing-store pixels, not CSS. */
 async function clickChart(
   p: Page,
   canvas: Locator,
@@ -207,17 +208,22 @@ async function clickChart(
     const chart = host._chart;
     if (!chart) return null;
     const rect = host.getBoundingClientRect();
+    const scaleX = host.width ? rect.width / host.width : 1;
+    const scaleY = host.height ? rect.height / host.height : 1;
     if (mode === "legend") {
       const box = chart.legend?.legendHitBoxes?.[0];
       if (!box) return null;
       return {
-        x: rect.left + box.left + box.width / 2,
-        y: rect.top + box.top + box.height / 2,
+        x: rect.left + (box.left + box.width / 2) * scaleX,
+        y: rect.top + (box.top + box.height / 2) * scaleY,
       };
     }
     const pt = chart.getDatasetMeta(0).data[0]?.getCenterPoint();
     if (!pt) return null;
-    return { x: rect.left + pt.x, y: rect.top + pt.y };
+    return {
+      x: rect.left + pt.x * scaleX,
+      y: rect.top + pt.y * scaleY,
+    };
   }, kind);
   expect(pos != null).toBe(true);
   await p.mouse.click(pos!.x, pos!.y);
@@ -241,8 +247,10 @@ describe("Charts physical written", () => {
       it(
         `Chart ${spec.type} ${spec.title} @${width}：画布有墨，数据与示例一致，并真实点击`,
         async (t) => {
-          const p = await open(t, spec.route);
-          await p.setViewportSize({ width, height: 900 });
+          // sharedEnv.goto 会把视口复位；窄屏必须经 open() 在导航后再设。
+          const p = await open(t, spec.route, {
+            viewport: { width, height: 900 },
+          });
           const canvas = example(p, spec.title).locator("canvas");
           await waitChart(canvas);
           await eventually(async () => {

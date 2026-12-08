@@ -21,7 +21,7 @@ import {
   upgradeWebSocket as realUpgradeWebSocket,
   type UpgradeWebSocketOptions,
   type UpgradeWebSocketResult,
-} from "jsr:@dreamer/runtime-adapter@1.2.2";
+} from "jsr:@dreamer/runtime-adapter@1.2.4";
 
 export {
   addSignalListener,
@@ -134,7 +134,7 @@ export {
   writeStdoutSync,
   writeTextFile,
   writeTextFileSync,
-} from "jsr:@dreamer/runtime-adapter@1.2.2";
+} from "jsr:@dreamer/runtime-adapter@1.2.4";
 
 export type {
   CronHandle,
@@ -143,7 +143,7 @@ export type {
   ServeOptions,
   UpgradeWebSocketOptions,
   UpgradeWebSocketResult,
-} from "jsr:@dreamer/runtime-adapter@1.2.2";
+} from "jsr:@dreamer/runtime-adapter@1.2.4";
 
 type ServeHandler = (
   req: Request,

@@ -7,6 +7,18 @@ import { eventually, open, visible } from "./driver.ts";
 
 const route = "/desktop/data-display/data-panel";
 
+/**
+ * Official 2232: leftover cases in this file do 47–55s of real work on
+ * Ubuntu/Windows (Mac 16–20s). `DOCS_BROWSER_CONFIG.timeout` is 60s, but
+ * `@dreamer/test` races the body at `hostTimeoutMs = timeout - 5000` ≈ 55s
+ * so a still-running test is killed with no locator/assertion error.
+ * Assertions stay; only this file's runner budget is raised.
+ */
+const REMAINING_BROWSER_CONFIG = {
+  ...DOCS_BROWSER_CONFIG,
+  timeout: 90_000,
+};
+
 function panelOf(page: Page, key: string) {
   return page.getByTestId("panel-" + key);
 }
@@ -27,28 +39,36 @@ function visibleMenu(page: Page, id: string) {
   return page.locator(`[data-testid="${id}"]:visible`);
 }
 
+/** 把工具钮滚到视口上半，下拉菜单才不会落到 900 高视口外。用 scrollBy，不用 mouse.wheel。 */
+async function scrollButtonToY(button: Locator, targetY = 220) {
+  await button.waitFor({ state: "attached" });
+  await button.scrollIntoViewIfNeeded();
+  for (let s = 0; s < 12; s++) {
+    const box = await button.boundingBox();
+    if (!box) break;
+    if (Math.abs(box.y - targetY) <= 8) return;
+    const dy = box.y - targetY;
+    await button.evaluate((_el, delta) => {
+      const root = globalThis.document.scrollingElement ??
+        globalThis.document.documentElement;
+      root.scrollBy(0, delta);
+    }, dy);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
+}
+
 async function openColumnMenu(page: Page, panel: Locator) {
   let lastError: unknown;
   for (let i = 0; i < 5; i++) {
     try {
+      if (page.isClosed()) {
+        throw new Error("openColumnMenu: page has already been closed");
+      }
       const menu = visibleMenu(page, "dp-column-menu");
       const columns = panel.getByTestId("dp-columns");
       await page.keyboard.press("Escape");
       await visible(menu, false);
-      await columns.waitFor({ state: "attached" });
-      await columns.scrollIntoViewIfNeeded();
-      const box = await columns.boundingBox();
-      if (box) {
-        const y = 220;
-        if (Math.abs(box.y - y) > 8) {
-          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-          await page.mouse.wheel(0, box.y - y);
-          await eventually(async () => {
-            const r = await columns.boundingBox();
-            return r !== null && Math.abs(r.y - y) < 8;
-          });
-        }
-      }
+      await scrollButtonToY(columns);
       await columns.click({ delay: 160 });
       await visible(menu);
       const email = menu.getByTestId("dp-col-email");
@@ -61,6 +81,7 @@ async function openColumnMenu(page: Page, panel: Locator) {
       return menu;
     } catch (e) {
       lastError = e;
+      if (page.isClosed()) break;
     }
   }
   throw lastError ?? new Error("column menu did not stay attached");
@@ -117,9 +138,18 @@ async function exportCsvContains(
   panel: Locator,
   needle: string,
 ) {
-  await panel.getByTestId("dp-export").click({ delay: 180 });
+  const exportBtn = panel.getByTestId("dp-export");
+  await page.keyboard.press("Escape");
+  await visible(visibleMenu(page, "dp-export-menu"), false);
+  await scrollButtonToY(exportBtn);
+  await exportBtn.click({ delay: 180 });
+  const menu = visibleMenu(page, "dp-export-menu");
+  await visible(menu);
+  const csv = menu.getByTestId("dp-export-csv");
+  await csv.waitFor({ state: "visible" });
   const event = page.waitForEvent("download");
-  await page.getByTestId("dp-export-csv").click({ delay: 180 });
+  void event.catch(() => {});
+  await csv.click({ delay: 180 });
   const file = await event;
   expect(await file.failure()).toBe(null);
   const path = await file.path();
@@ -253,19 +283,31 @@ async function present(root: Locator, id: string) {
 }
 
 /** Cover leftover shared toolbar/row actions that exist on this instance. */
+type CoverChromeOpts = {
+  skipExport?: boolean;
+  skipImport?: boolean;
+  skipPrint?: boolean;
+};
+
 async function coverRemainingChrome(
   page: Page,
   panel: Locator,
   createdId?: string,
+  opts: CoverChromeOpts = {},
 ) {
-  if (await present(panel, "dp-export")) {
-    await panel.getByTestId("dp-export").click({ delay: 180 });
+  if (!opts.skipExport && await present(panel, "dp-export")) {
+    const exportBtn = panel.getByTestId("dp-export");
+    await page.keyboard.press("Escape");
+    await visible(visibleMenu(page, "dp-export-menu"), false);
+    await scrollButtonToY(exportBtn);
+    await exportBtn.click({ delay: 180 });
     const exportMenu = visibleMenu(page, "dp-export-menu");
     await visible(exportMenu);
     for (const fmt of ["xlsx", "csv", "json", "xml", "html"]) {
       await visible(exportMenu.getByTestId("dp-export-" + fmt));
     }
     const event = page.waitForEvent("download");
+    void event.catch(() => {});
     await exportMenu.getByTestId("dp-export-json").click({ delay: 180 });
     const file = await event;
     expect(await file.failure()).toBe(null);
@@ -275,8 +317,10 @@ async function coverRemainingChrome(
     expect(Array.isArray(parsed)).toBe(true);
     expect(parsed.length).toBeGreaterThan(0);
   }
-  if (await present(panel, "dp-import")) {
-    await panel.getByTestId("dp-import").click({ delay: 160 });
+  if (!opts.skipImport && await present(panel, "dp-import")) {
+    const importBtn = panel.getByTestId("dp-import");
+    await scrollButtonToY(importBtn);
+    await importBtn.click({ delay: 160 });
     const importMenu = visibleMenu(page, "dp-import-menu");
     await visible(importMenu);
     for (const fmt of ["xlsx", "csv", "json", "xml"]) {
@@ -287,7 +331,9 @@ async function coverRemainingChrome(
   }
   if (await present(panel, "dp-density")) {
     const table = panel.locator("[data-density]").first();
-    await panel.getByTestId("dp-density").click({ delay: 160 });
+    const densityBtn = panel.getByTestId("dp-density");
+    await scrollButtonToY(densityBtn);
+    await densityBtn.click({ delay: 160 });
     const densityMenu = visibleMenu(page, "dp-density-menu");
     await visible(densityMenu);
     await densityMenu.getByTestId("dp-density-compact").click({ delay: 160 });
@@ -303,7 +349,7 @@ async function coverRemainingChrome(
       await table.getAttribute("data-density") === "comfortable"
     );
   }
-  if (await present(panel, "dp-print")) {
+  if (!opts.skipPrint && await present(panel, "dp-print")) {
     await panel.getByTestId("dp-print").click({ delay: 160 });
   }
   if (await present(panel, "dp-copy")) {
@@ -377,7 +423,7 @@ describe("DataPanel partial remaining written", () => {
         await selectFirstEnabled(panel);
         await coverRemainingChrome(page, panel, createdId);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -394,7 +440,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, "Alice");
         await coverRemainingChrome(page, panel, undefined);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -411,7 +457,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, "Alice");
         await coverRemainingChrome(page, panel, undefined);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -428,7 +474,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, name);
         await coverRemainingChrome(page, panel, createdId);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -465,7 +511,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, "Bob-keep");
         await coverRemainingChrome(page, panel, undefined);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -492,7 +538,7 @@ describe("DataPanel partial remaining written", () => {
         await visible(form, false);
         await coverRemainingChrome(page, panel, undefined);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -509,9 +555,13 @@ describe("DataPanel partial remaining written", () => {
         await visible(page.getByTestId("dp-import-menu"));
         await page.keyboard.press("Escape");
         await panel.getByTestId("dp-print").click({ delay: 160 });
-        await coverRemainingChrome(page, panel, undefined);
+        // import 菜单与打印已在上面覆盖，避免 coverRemainingChrome 再走一遍。
+        await coverRemainingChrome(page, panel, undefined, {
+          skipImport: true,
+          skipPrint: true,
+        });
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -528,7 +578,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, name);
         await coverRemainingChrome(page, panel, createdId);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -565,7 +615,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, "Alice");
         await coverRemainingChrome(page, panel, undefined);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -609,7 +659,7 @@ describe("DataPanel partial remaining written", () => {
         await page.keyboard.press("Escape");
         await coverRemainingChrome(page, panel, createdId);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -634,6 +684,14 @@ describe("DataPanel partial remaining written", () => {
             .textContent()) ?? "",
         )
           .toContain(needle);
+        // 远程 action/restful 查询完成前工具栏是 busy 的。旧的总数文案和首行
+        // 可能仍在，不能把它们当成本次查询完成，否则紧接的搜索点击会被吞掉。
+        await eventually(async () =>
+          await panel.getByTestId("dp-search-toggle").isEnabled() &&
+          await panel.getByTestId("dp-search-toggle").getAttribute(
+              "aria-busy",
+            ) !== "true"
+        );
         await panel.getByTestId("dp-search-toggle").click({ delay: 180 });
         const again = searchDialog(page);
         await visible(again);
@@ -651,7 +709,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, needle);
         await coverRemainingChrome(page, panel, undefined);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -672,6 +730,14 @@ describe("DataPanel partial remaining written", () => {
             .textContent()) ??
             "").includes(needle)
         );
+        // 远程 action/restful 查询完成前工具栏是 busy 的。旧的总数文案和首行
+        // 可能仍在，不能把它们当成本次查询完成，否则紧接的搜索点击会被吞掉。
+        await eventually(async () =>
+          await panel.getByTestId("dp-search-toggle").isEnabled() &&
+          await panel.getByTestId("dp-search-toggle").getAttribute(
+              "aria-busy",
+            ) !== "true"
+        );
         await panel.getByTestId("dp-search-toggle").click({ delay: 180 });
         const again = searchDialog(page);
         await visible(again);
@@ -685,7 +751,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, needle);
         await coverRemainingChrome(page, panel, undefined);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -714,7 +780,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, name);
         await coverRemainingChrome(page, panel, createdId);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -748,7 +814,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, "Alice");
         await coverRemainingChrome(page, panel, undefined);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -764,7 +830,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, "Bob-keep");
         await coverRemainingChrome(page, panel, undefined);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
 
     it(
@@ -781,7 +847,7 @@ describe("DataPanel partial remaining written", () => {
         await exportCsvContains(page, panel, name);
         await coverRemainingChrome(page, panel, createdId);
       },
-      DOCS_BROWSER_CONFIG,
+      REMAINING_BROWSER_CONFIG,
     );
   }
 });

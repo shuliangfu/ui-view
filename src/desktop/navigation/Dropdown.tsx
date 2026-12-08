@@ -581,55 +581,35 @@ export function Dropdown(props: DropdownProps): JSXRenderable {
     });
   });
 
-  /** click 模式下用 document 点击外部关闭；冒泡阶段且延迟关闭，避免拦截链接点击与路由导航、避免同步 setState 导致主内容区渲染异常 */
-  let removeClickOutside: (() => void) | null = null;
-  const dropClickOutside = () => {
-    removeClickOutside?.();
-    removeClickOutside = null;
+  /** 监听随组件存活，不在每次展开时延迟武装，避免键盘打开后紧接的外部点击落入空窗。 */
+  const onDocClickOutside = (e: MouseEvent) => {
+    if (!isOpen() || (triggerEl && !triggerEl.isConnected)) return;
+    // 打开的同一次 click 在冒泡阶段仍在触发器路径内；内部节点即使被重绘移除，
+    // composedPath 仍保留原路径，因此不需要用定时器跳过打开事件。
+    const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+    if (
+      (triggerEl && path.includes(triggerEl)) ||
+      (overlayEl && path.includes(overlayEl))
+    ) return;
+    const target = e.target as Node | null;
+    if (target && !target.isConnected) return;
+    if (
+      target instanceof Node && (
+        triggerEl?.contains(target) || overlayEl?.contains(target)
+      )
+    ) return;
+    globalThis.setTimeout(() => setOpen(false), 0);
   };
-  createEffect(() => {
-    if (typeof globalThis.document === "undefined" || isHover) {
-      return;
-    }
-    if (!isOpen()) {
-      dropClickOutside();
-      return;
-    }
-    // 若 effect 在打开当次 click 的派发中同步执行，只忽略这一次事件，避免冒泡到 document 又立刻关掉。
-    // 不能用 setTimeout 置 arm 标志：effect 若在展开期间重跑，会重新进入未 arm 空窗，随后的外部点击会被吞掉。
-    // createEffect 不会采用返回函数作清理，必须登记 onCleanup。
-    const openingEvent = (globalThis as unknown as { event?: Event }).event;
-    const onDocClick = (e: MouseEvent) => {
-      if (openingEvent && e === openingEvent) return;
-      // 触发器已随全屏等重挂脱离 DOM 时，不可再写回受控 open（会立刻关掉新实例）
-      if (triggerEl && !triggerEl.isConnected) {
-        dropClickOutside();
-        return;
-      }
-      // 浮层内点击若同步重绘卸掉目标节点，e.target 会脱离 DOM，
-      // contains(target)===false 会被误判为“外部点击”。用 composedPath 认路径。
-      const path = typeof e.composedPath === "function" ? e.composedPath() : [];
-      if (
-        (triggerEl && path.includes(triggerEl)) ||
-        (overlayEl && path.includes(overlayEl))
-      ) {
-        return;
-      }
-      const target = e.target as Node | null;
-      if (target && !target.isConnected) return;
-      const insideTrigger = !!triggerEl && target instanceof Node &&
-        triggerEl.contains(target);
-      const insideOverlay = !!overlayEl && target instanceof Node &&
-        overlayEl.contains(target);
-      if (insideTrigger || insideOverlay) return;
-      globalThis.setTimeout(() => setOpen(false), 0);
-    };
-    globalThis.document.addEventListener("click", onDocClick, false);
-    removeClickOutside = () => {
-      globalThis.document.removeEventListener("click", onDocClick, false);
-    };
-    onCleanup(dropClickOutside);
-  });
+  if (typeof globalThis.document !== "undefined" && !isHover) {
+    globalThis.document.addEventListener("click", onDocClickOutside, false);
+    onCleanup(() => {
+      globalThis.document.removeEventListener(
+        "click",
+        onDocClickOutside,
+        false,
+      );
+    });
+  }
 
   const handleTriggerClick = (e: Event) => {
     e.preventDefault();

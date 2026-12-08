@@ -13,6 +13,18 @@ import {
   deleteExpiredUploadFiles,
   startUploadCleanupScheduler,
 } from "./routes/api/upload/cleanup-schedule.ts";
+import { stripAppleDoubleJunk } from "./dev/strip-appledouble.ts";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const docsRoot = join(here, "..");
+const repoRoot = join(here, "..", "..");
+await stripAppleDoubleJunk([
+  join(docsRoot, "src"),
+  join(repoRoot, "src"),
+  join(repoRoot, "tests"),
+]);
 
 const app = new App();
 

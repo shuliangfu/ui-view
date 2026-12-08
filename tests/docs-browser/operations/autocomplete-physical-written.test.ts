@@ -11,9 +11,9 @@ async function openPage(t: Parameters<typeof open>[0], width: number) {
   if (!t?.browser?.page) {
     throw new Error("Physical tests require Playwright Page");
   }
-  const page = t.browser.page as Page;
-  await page.setViewportSize({ width, height: 900 });
-  return await open(t, "/desktop/form/autocomplete");
+  return await open(t, "/desktop/form/autocomplete", {
+    viewport: { width, height: 900 },
+  });
 }
 
 function item(root: Locator, page: Page, label: string) {

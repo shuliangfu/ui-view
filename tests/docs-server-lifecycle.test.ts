@@ -14,9 +14,8 @@ import {
 import { describe, expect, it } from "@dreamer/test";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname as nodeDirname, join as nodeJoin } from "node:path";
+import { join as nodeJoin } from "node:path";
 import {
-  installSyncProcessExitHook,
   isReservedDocsE2EPort,
   isSafeOwnedPid,
   killOwnedDocsProcess,
@@ -148,8 +147,8 @@ describe("docs process cleanup on start failure", () => {
     let cleaned = false;
     let caught = false;
     try {
-      await startWithCleanupOnFailure(async () => {
-        throw new Error("docs not ready");
+      await startWithCleanupOnFailure(() => {
+        return Promise.reject(new Error("docs not ready"));
       }, () => {
         killOwnedDocsProcess(proc, pid);
         cleaned = true;

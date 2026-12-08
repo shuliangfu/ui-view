@@ -284,7 +284,9 @@ function isImageMime(mime?: string): boolean {
 export function isSafeUiViewUploadObjectKey(key: string): boolean {
   const k = key.trim();
   if (!k) return false;
-  if (/[\x00-\x1f\x7f]/.test(k)) return false;
+  if ([...k].some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)) {
+    return false;
+  }
   if (k.includes("\\") || k.startsWith("/") || k.startsWith("~")) {
     return false;
   }
@@ -319,7 +321,13 @@ function guessImageMimeFromExt(ext: string): string | undefined {
 
 function contentDispositionForKey(key: string, mime: string): string {
   const raw = key.split("/").pop() || "file";
-  const filename = raw.replace(/[\x00-\x1f\x7f"\\]/g, "_").slice(0, 200) ||
+  const filename =
+    [...raw].map((ch) =>
+      ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 || ch === '"' ||
+        ch === "\\"
+        ? "_"
+        : ch
+    ).join("").slice(0, 200) ||
     "file";
   const kind = mime.split(";")[0]!.trim().toLowerCase();
   const inline = kind.startsWith("image/") && kind !== "image/svg+xml";

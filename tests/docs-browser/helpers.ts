@@ -61,7 +61,21 @@ export type SharedEnvGotoOptions = {
    * 可能拖满 60s 测试超时；提交后再由 `waitMainChars` 轮询 main 正文。
    */
   waitUntil?: "commit" | "domcontentloaded" | "load";
+  /**
+   * 保留当前文档站源上的 cookie / localStorage / sessionStorage，以及多余页面。
+   * 默认 false：每次 `goto` 先清空，避免跨文件、跨用例污染。
+   * 验证刷新后仍保留的用例请用 `page.reload()`（不走本重置），不要依赖此开关。
+   */
+  keepClientState?: boolean;
+  /**
+   * 保留当前视口。默认 false：`goto` 前恢复为 {@link DEFAULT_DOCS_VIEWPORT}，
+   * 避免上例残留的 390 宽影响未显式设视口的用例。需要窄屏的用例在 `goto` 之后再设。
+   */
+  keepViewport?: boolean;
 };
+
+/** 文档站 E2E 默认视口；与多数 physical 用例的桌面宽度一致 */
+export const DEFAULT_DOCS_VIEWPORT = { width: 1280, height: 900 } as const;
 
 /**
  * ConfigProvider 文档路由：冷编译略重于普通页；此前超长超时多为 **ConfigProvider 渲染循环**
@@ -1368,6 +1382,106 @@ async function recoverAndRevisit(
   });
 }
 
+type DocsClientStatePage = {
+  url?: () => string;
+  evaluate?: (fn: () => unknown) => Promise<unknown>;
+  setViewportSize?: (
+    size: { width: number; height: number },
+  ) => Promise<unknown>;
+  isClosed?: () => boolean;
+  close?: () => Promise<unknown>;
+  context?: () => {
+    clearCookies?: (filter?: unknown) => Promise<unknown>;
+    newCDPSession?: (page: unknown) => Promise<{
+      send: (
+        method: string,
+        params?: Record<string, unknown>,
+      ) => Promise<unknown>;
+      detach?: () => Promise<unknown>;
+    }>;
+    pages?: () => DocsClientStatePage[];
+  };
+};
+
+/**
+ * 清空共享 Playwright 上下文里文档站源上的客户端状态。
+ * 官方套件在同一进程里复用浏览器：NoticeBar/Alert closeKey、pageSize、
+ * Splitter 比例、DataPanel 列偏好等会串到后续用例。
+ */
+export async function resetDocsOriginClientState(
+  t: DocsBrowserTestContext,
+  origin: string,
+  options?: { resetViewport?: boolean },
+): Promise<void> {
+  const page = t.browser?.page as DocsClientStatePage | undefined;
+  if (!page || page.isClosed?.()) return;
+
+  const ctx = typeof page.context === "function" ? page.context() : undefined;
+  if (ctx && typeof ctx.clearCookies === "function") {
+    try {
+      await ctx.clearCookies();
+    } catch {
+      /* 上下文已关时忽略，由后续 recover 再建 */
+    }
+  }
+
+  if (ctx && typeof ctx.pages === "function") {
+    for (const extra of ctx.pages()) {
+      if (!extra || extra === page || extra.isClosed?.()) continue;
+      try {
+        await extra.close?.();
+      } catch {
+        /* 关多余窗口失败不阻断导航 */
+      }
+    }
+  }
+
+  const currentUrl = typeof page.url === "function" ? page.url() : "";
+  if (currentUrl.startsWith(origin) && typeof page.evaluate === "function") {
+    try {
+      await page.evaluate(() => {
+        try {
+          localStorage.clear();
+        } catch {
+          /* 源受限 */
+        }
+        try {
+          sessionStorage.clear();
+        } catch {
+          /* 源受限 */
+        }
+      });
+    } catch {
+      /* 页已卸载 */
+    }
+  }
+
+  if (ctx && typeof ctx.newCDPSession === "function") {
+    try {
+      const session = await ctx.newCDPSession(page);
+      await session.send("Storage.clearDataForOrigin", {
+        origin,
+        storageTypes:
+          "cookies,local_storage,session_storage,indexeddb,cache_storage",
+      });
+      if (typeof session.detach === "function") await session.detach();
+    } catch {
+      /* 非 Chromium、尚未访问过该源、或页已关闭 */
+    }
+  }
+
+  if (
+    options?.resetViewport !== false &&
+    typeof page.setViewportSize === "function"
+  ) {
+    try {
+      await page.setViewportSize(DEFAULT_DOCS_VIEWPORT);
+    } catch {
+      /* 页已关闭 */
+    }
+  }
+}
+
 export const sharedEnv = {
   /**
    * 启动 dev server（幂等，已启动则跳过）。
@@ -1392,6 +1506,8 @@ export const sharedEnv = {
 
   /**
    * 导航到 docs 路径。首次调用自动启动 dev server。
+   * 默认先清空文档站源上的 cookie / Web Storage 并恢复默认视口，再导航，
+   * 避免共享浏览器上下文把上一例的状态带过来。`page.reload()` 不会走这段重置。
    * 默认 `waitUntil: commit`（避免 macOS CI `domcontentloaded` / `load` 拖满 60s），
    * 随后等文档到达 `interactive` 或 `complete`（不空等 window `load`，以免图片等
    * 子资源挂起），再等目标路由 `main` 出字与 Dreamer 事件句柄。
@@ -1417,6 +1533,25 @@ export const sharedEnv = {
         await recoverDocsBrowserPage(t, {
           resourceExhausted: false,
         });
+      }
+      if (!options?.keepClientState) {
+        await resetDocsOriginClientState(
+          t,
+          new URL(_singletonBaseUrl).origin,
+          { resetViewport: !options?.keepViewport },
+        );
+      } else if (!options?.keepViewport) {
+        const page = t.browser?.page as DocsClientStatePage | undefined;
+        if (
+          page && !page.isClosed?.() &&
+          typeof page.setViewportSize === "function"
+        ) {
+          try {
+            await page.setViewportSize(DEFAULT_DOCS_VIEWPORT);
+          } catch {
+            /* 页已关闭 */
+          }
+        }
       }
       await navigateDocsPage(t, url, options);
       // commit 后：interactive/complete → 目标路由 main 出字 → Dreamer 句柄。

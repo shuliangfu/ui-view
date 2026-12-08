@@ -8,9 +8,9 @@ async function openPage(t: Parameters<typeof open>[0], width: number) {
   if (!t?.browser?.page) {
     throw new Error("Physical tests require Playwright Page");
   }
-  const page = t.browser.page as Page;
-  await page.setViewportSize({ width, height: 900 });
-  return await open(t, "/desktop/form/markdown-editor");
+  return await open(t, "/desktop/form/markdown-editor", {
+    viewport: { width, height: 900 },
+  });
 }
 
 const textareaOf = (root: Locator) =>

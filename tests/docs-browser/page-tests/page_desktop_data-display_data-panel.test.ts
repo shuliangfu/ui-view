@@ -1051,6 +1051,7 @@ describe("文档页 E2E：/desktop/data-display/data-panel（DataPanel 数据面
       const page = (t.browser as any).page as {
         mouse: { click: (x: number, y: number) => Promise<void> };
         hover: (sel: string) => Promise<void>;
+        reload: (opts?: { waitUntil?: string }) => Promise<void>;
       };
 
       await open(t, "demo-table");
@@ -1153,8 +1154,18 @@ describe("文档页 E2E：/desktop/data-display/data-panel（DataPanel 数据面
         }, "thead").textContent.includes("姓名"));`,
       );
       // Reload must restore an actual non-default preference, not just a JSON substring.
+      // sharedEnv.goto 默认会清空源上的 localStorage；这里必须刷新，不能再走 open()/goto。
       await page.mouse.click(2, 2);
-      await open(t, "demo-table");
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await sharedEnv.waitDocMainReady(t);
+      const reloaded = await ev<boolean>(
+        t,
+        `return await D.until(() => D.q(${
+          P("demo-table")
+        }, '[data-testid="dp-refresh"]'), 30000);`,
+      );
+      expect(reloaded).toBe(true);
+      await ev(t, `await D.sleep(300);`);
       const persisted = await ev<Record<string, boolean>>(
         t,
         `

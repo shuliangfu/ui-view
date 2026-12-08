@@ -141,7 +141,8 @@ function computeBubbleStyle(
       TOUR_VIEW_PADDING,
     )
     : preferred;
-  const isVertical = resolved.startsWith("top") || resolved.startsWith("bottom");
+  const isVertical = resolved.startsWith("top") ||
+    resolved.startsWith("bottom");
   // 仅收窄写死的左右方位，让 390 宽视口仍能把气泡留在目标右侧；上下方位和 auto 仍用原宽度。
   // 两轴 clamp 都保留，避免 bottom 气泡被顶出视口（勿再撤掉 top clamp）。
   let usedW = bw;

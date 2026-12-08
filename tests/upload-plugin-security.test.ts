@@ -8,8 +8,8 @@ import type { ServiceContainer } from "@dreamer/service";
 import {
   isSafeUiViewUploadObjectKey,
   uiViewUploadPlugin,
-  wrapUploadCompletePipeline,
   type UiViewUploadStorage,
+  wrapUploadCompletePipeline,
 } from "../upload.ts";
 
 function stubContainer(): ServiceContainer {
@@ -45,14 +45,14 @@ function mockStorage(
   const downloads: string[] = [];
   return {
     downloads,
-    download: async (key: string) => {
+    download: (key: string) => {
       downloads.push(key);
-      return new Uint8Array([1, 2, 3, 4]);
+      return Promise.resolve(new Uint8Array([1, 2, 3, 4]));
     },
     upload: async () => {},
     delete: async () => {},
     exists: opts?.exists,
-    getPresignedUrl: async () => "http://example.test/file",
+    getPresignedUrl: () => Promise.resolve("http://example.test/file"),
   };
 }
 
@@ -81,7 +81,7 @@ describe("isSafeUiViewUploadObjectKey", () => {
 describe("uiViewUploadPlugin file route", () => {
   it("serves only the exact file path and rejects unsafe keys", async () => {
     const storage = mockStorage({
-      exists: async (key) => key === "avatars/ok.png",
+      exists: (key) => Promise.resolve(key === "avatars/ok.png"),
     });
     const plugin = uiViewUploadPlugin({
       localDir: "./tmp-upload-security",
@@ -126,7 +126,7 @@ describe("uiViewUploadPlugin file route", () => {
 
   it("HEAD does not read the file body when exists() is available", async () => {
     const storage = mockStorage({
-      exists: async (key) => key === "avatars/ok.png",
+      exists: (key) => Promise.resolve(key === "avatars/ok.png"),
     });
     const plugin = uiViewUploadPlugin({
       localDir: "./tmp-upload-security",

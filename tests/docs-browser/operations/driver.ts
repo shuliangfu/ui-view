@@ -6,13 +6,19 @@ import { sharedEnv } from "../helpers.ts";
 export async function open(
   t: TestContext | undefined,
   route: string,
+  options?: { viewport?: { width: number; height: number } },
 ): Promise<Page> {
   if (!t?.browser?.page) {
     throw new Error("Physical tests require Playwright Page");
   }
+  // sharedEnv.goto 默认会把视口恢复为 1280×900，避免跨用例污染。
+  // 需要窄屏的用例必须在导航之后再设视口，不能设在 goto 之前。
   await sharedEnv.goto(t, route);
   const page = t.browser.page as Page;
   page.setDefaultTimeout(8000);
+  if (options?.viewport) {
+    await page.setViewportSize(options.viewport);
+  }
   return page;
 }
 export function section(page: Page, title: string): Locator {
