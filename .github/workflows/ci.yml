@@ -76,7 +76,12 @@ jobs:
           ulimit -u 2048 || true
           ulimit -a || true
 
+      # Each Deno test shard has continue-on-error so a failing shard does not
+      # skip the later shards; the summary step at the end fails the job if any
+      # shard failed, so all shard errors can be collected in one CI run.
       - name: Test (Deno — reconcile + top-level docs-browser)
+        id: test-deno-reconcile
+        continue-on-error: true
         shell: bash
         run: |
           if [ "${{ runner.os }}" = "macOS" ]; then ulimit -n 10240 || true; ulimit -u 2048 || true; fi
@@ -88,6 +93,8 @@ jobs:
       # 58–105 min and then flaked (stuck on document.complete / Playwright
       # disconnect). Split so the process table can reset between batches.
       - name: Test (Deno — page-tests desktop data-display)
+        id: test-deno-data-display
+        continue-on-error: true
         shell: bash
         run: |
           if [ "${{ runner.os }}" = "macOS" ]; then ulimit -n 10240 || true; ulimit -u 2048 || true; fi
@@ -96,6 +103,8 @@ jobs:
             tests/docs-browser/page-tests/page_desktop_data-display*.test.ts
 
       - name: Test (Deno — page-tests desktop form)
+        id: test-deno-form
+        continue-on-error: true
         shell: bash
         run: |
           if [ "${{ runner.os }}" = "macOS" ]; then ulimit -n 10240 || true; ulimit -u 2048 || true; fi
@@ -104,6 +113,8 @@ jobs:
             tests/docs-browser/page-tests/page_desktop_form*.test.ts
 
       - name: Test (Deno — page-tests desktop other)
+        id: test-deno-other
+        continue-on-error: true
         shell: bash
         run: |
           if [ "${{ runner.os }}" = "macOS" ]; then ulimit -n 10240 || true; ulimit -u 2048 || true; fi
@@ -119,12 +130,48 @@ jobs:
             "${rest[@]}"
 
       - name: Test (Deno — page-tests mobile)
+        id: test-deno-mobile
+        continue-on-error: true
         shell: bash
         run: |
           if [ "${{ runner.os }}" = "macOS" ]; then ulimit -n 10240 || true; ulimit -u 2048 || true; fi
           deno test -A --minimum-dependency-age=0 \
             tests/docs-sidebar-reconcile.test.ts \
             tests/docs-browser/page-tests/page_mobile*.test.ts
+
+      # Fails the job if any shard failed. Runs unless the job was cancelled.
+      # If Check/Lint failed earlier, the shards show as skipped and this step
+      # passes, but the job is already red from Check/Lint.
+      - name: Summarize Deno test shards
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          SHARD_RECONCILE: ${{ steps.test-deno-reconcile.outcome }}
+          SHARD_DATA_DISPLAY: ${{ steps.test-deno-data-display.outcome }}
+          SHARD_FORM: ${{ steps.test-deno-form.outcome }}
+          SHARD_OTHER: ${{ steps.test-deno-other.outcome }}
+          SHARD_MOBILE: ${{ steps.test-deno-mobile.outcome }}
+        run: |
+          failed=""
+          echo "Deno test shard results:"
+          for entry in \
+            "reconcile + top-level docs-browser=${SHARD_RECONCILE}" \
+            "page-tests desktop data-display=${SHARD_DATA_DISPLAY}" \
+            "page-tests desktop form=${SHARD_FORM}" \
+            "page-tests desktop other=${SHARD_OTHER}" \
+            "page-tests mobile=${SHARD_MOBILE}"; do
+            name="${entry%=*}"
+            outcome="${entry##*=}"
+            echo "  - ${name}: ${outcome}"
+            if [ "${outcome}" = "failure" ]; then
+              failed="${failed}${failed:+, }${name} (${outcome})"
+            fi
+          done
+          if [ -n "${failed}" ]; then
+            echo "::error::Deno test shards failed: ${failed}"
+            exit 1
+          fi
+          echo "No Deno test shard failed."
 
   # ───────────────── Bun ─────────────────
   test-bun:
