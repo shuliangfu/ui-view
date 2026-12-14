@@ -23,6 +23,7 @@ import {
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
 import { Overlay } from "../../shared/feedback/Overlay.tsx";
 import { IconClose } from "../../shared/basic/icons/Close.tsx";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 高度模式：半屏、全屏、或自定义最大高度（px） */
 export type BottomSheetHeightMode = "half" | "full" | number;
@@ -59,10 +60,18 @@ export interface BottomSheetMessages {
 }
 
 /** 默认中文文案 */
-export const defaultBottomSheetMessages: BottomSheetMessages = {
-  close: "关闭",
-  closeAriaLabel: "关闭",
-};
+export const defaultBottomSheetMessages: BottomSheetMessages =
+  localizedDefaults(
+    {
+      close: "关闭",
+      closeAriaLabel: "关闭",
+    },
+    { close: "Close", closeAriaLabel: "Close" },
+    {
+      close: "關閉",
+      closeAriaLabel: "關閉",
+    },
+  );
 
 const Z_INDEX = 300;
 

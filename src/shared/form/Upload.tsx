@@ -37,6 +37,8 @@ import { FormItemControlIdContext } from "./form-item-control-id.ts";
 import { controlErrorBorder } from "./input-focus-ring.ts";
 import { commitMaybeSignal, type MaybeSignal } from "./maybe-signal.ts";
 import type { SizeVariant } from "../types.ts";
+import { localizedDefaults } from "../../locale.ts";
+import { uiViewText } from "../../locale.ts";
 
 /** 文件项状态（用于列表展示与进度） */
 export type UploadFileStatus = "pending" | "uploading" | "done" | "error";
@@ -177,7 +179,7 @@ export interface UploadMessages {
 }
 
 /** 默认中文文案 */
-export const defaultUploadMessages: UploadMessages = {
+export const defaultUploadMessages: UploadMessages = localizedDefaults({
   dragPlaceholder: "点击或拖拽文件到此处",
   triggerLabel: "选择文件",
   pending: "等待上传",
@@ -189,7 +191,31 @@ export const defaultUploadMessages: UploadMessages = {
   errAcceptType: "文件类型不在 accept 允许范围内",
   errFileTooLarge: (max) => `文件超过大小限制（最大 ${max}）`,
   errMaxCount: (max) => `最多只能选择 ${max} 个文件`,
-};
+}, {
+  dragPlaceholder: "Click or drag files here",
+  triggerLabel: "Choose file",
+  pending: "Waiting to upload",
+  done: "Done",
+  error: "Upload failed",
+  retry: "Retry",
+  cancelOrRemove: (name) => `Cancel or remove ${name}`,
+  remove: (name) => `Remove ${name}`,
+  errAcceptType: "File type is not allowed by accept",
+  errFileTooLarge: (max) => `File exceeds the size limit (max ${max})`,
+  errMaxCount: (max) => `You can select at most ${max} files`,
+}, {
+  dragPlaceholder: "點擊或拖曳檔案到此處",
+  triggerLabel: "選擇檔案",
+  pending: "等待上傳",
+  done: "已完成",
+  error: "上傳失敗",
+  retry: "重試",
+  cancelOrRemove: (name) => `取消或移除 ${name}`,
+  remove: (name) => `移除 ${name}`,
+  errAcceptType: "檔案型別不在 accept 允許範圍內",
+  errFileTooLarge: (max) => `檔案超過大小限制（最大 ${max}）`,
+  errMaxCount: (max) => `最多只能選擇 ${max} 個檔案`,
+});
 
 /**
  * 上传端点：`action`、`requestUpload`，或已挂载的 ui-view 上传插件（自动走路径协议）。
@@ -508,7 +534,11 @@ export function Upload(props: UploadProps): JSXRenderable {
             }
           } else {
             throw new Error(
-              "Upload 需要 action、requestUpload，或先在应用中挂载 uiViewUploadPlugin",
+              uiViewText(
+                "Upload 需要 action、requestUpload，或先在应用中挂载 uiViewUploadPlugin",
+                "Upload 需要 action、requestUpload，或先在應用中掛載 uiViewUploadPlugin",
+                "Upload requires action or requestUpload, or mount uiViewUploadPlugin in the app first",
+              ),
             );
           }
         }

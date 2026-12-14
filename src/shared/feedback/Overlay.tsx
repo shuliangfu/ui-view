@@ -20,15 +20,22 @@ import {
   readControlledOpenInput,
 } from "./controlled-open.ts";
 import { getBrowserBodyPortalHost } from "./portal-host.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface OverlayMessages {
   /** 遮罩 aria-label；显式 `aria-label` 优先 */
   label: string;
 }
 
-export const defaultOverlayMessages: OverlayMessages = {
-  label: "遮罩",
-};
+export const defaultOverlayMessages: OverlayMessages = localizedDefaults(
+  {
+    label: "遮罩",
+  },
+  { label: "Mask" },
+  {
+    label: "遮罩",
+  },
+);
 
 export interface OverlayProps {
   /** 是否显示：`Signal` / 零参 getter / 布尔快照；嵌套场景常传 `true`（由父级控制挂载） */

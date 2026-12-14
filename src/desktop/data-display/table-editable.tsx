@@ -116,11 +116,18 @@ export function tableEditSlotToken(rowKey: string, columnKey: string): string {
 export function tableEditFindOpenPickerDialogRoot(
   host: HTMLElement,
 ): HTMLElement | null {
+  // Picker 浮层 aria-label 随语言变化，三种语言的文案都要能匹配
   const selectors = [
-    '[role="dialog"][aria-label="选择日期"]',
-    '[role="dialog"][aria-label="选择时间"]',
-    '[role="dialog"][aria-label="选择日期与时间"]',
-  ] as const;
+    "选择日期",
+    "選擇日期",
+    "Select date",
+    "选择时间",
+    "選擇時間",
+    "Select time",
+    "选择日期与时间",
+    "選擇日期與時間",
+    "Select date and time",
+  ].map((label) => `[role="dialog"][aria-label="${label}"]`);
   for (let s = 0; s < selectors.length; s++) {
     const el = host.querySelector(selectors[s]) as HTMLElement | null;
     if (el == null || !el.isConnected) continue;

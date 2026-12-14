@@ -32,6 +32,7 @@ import type {
   WriteResult,
 } from "./data-panel-types.ts";
 import { DEFAULT_DATA_PANEL_PAGE_SIZE } from "./data-panel-utils.ts";
+import { uiViewText } from "../../locale.ts";
 
 /** API 风格：action＝命名动作路径；restful＝HTTP 动词＋资源路径 */
 export type ApiMode = "action" | "restful";
@@ -166,7 +167,13 @@ export function resolveApiRoot(
 ): string {
   const raw = String(baseRoute ?? "").trim();
   if (!raw) {
-    throw new Error('createApiDataSource: "baseRoute" is required');
+    throw new Error(
+      uiViewText(
+        'createApiDataSource：必须提供 "baseRoute"',
+        'createApiDataSource：必須提供 "baseRoute"',
+        'createApiDataSource: "baseRoute" is required',
+      ),
+    );
   }
   const segments = raw.replace(/^\/+/, "").replace(/\/+$/, "").split("/")
     .filter(
@@ -181,12 +188,22 @@ export function resolveApiRoot(
     const res = explicit || (page !== "/" ? page : "");
     if (!res) {
       throw new Error(
-        'createApiDataSource: "resource" is required when baseRoute has only one segment and the current page route is empty (e.g. baseRoute:"/api" on "/rbac/admins" → "/api/rbac/admins")',
+        uiViewText(
+          'createApiDataSource：当 baseRoute 只有一段且当前页面路由为空时，必须提供 "resource"（例如在 "/rbac/admins" 上 baseRoute:"/api" → "/api/rbac/admins"）',
+          'createApiDataSource：當 baseRoute 只有一段且目前頁面路由為空時，必須提供 "resource"（例如在 "/rbac/admins" 上 baseRoute:"/api" → "/api/rbac/admins"）',
+          'createApiDataSource: "resource" is required when baseRoute has only one segment and the current page route is empty (e.g. baseRoute:"/api" on "/rbac/admins" → "/api/rbac/admins")',
+        ),
       );
     }
     return joinApiPath(`/${segments[0]}`, res);
   }
-  throw new Error('createApiDataSource: "baseRoute" is required');
+  throw new Error(
+    uiViewText(
+      'createApiDataSource：必须提供 "baseRoute"',
+      'createApiDataSource：必須提供 "baseRoute"',
+      'createApiDataSource: "baseRoute" is required',
+    ),
+  );
 }
 
 /** list 查询 → URLSearchParams（page／pageSize／sort／order＋filters 扁平键） */
@@ -395,7 +412,13 @@ export function createApiDataSource(
   const mode: ApiMode = opts.apiMode === "restful" ? "restful" : "action";
   const rowKey = opts.rowKey ?? "id";
   if (!String(opts.baseRoute ?? "").trim()) {
-    throw new Error('createApiDataSource: "baseRoute" is required');
+    throw new Error(
+      uiViewText(
+        'createApiDataSource：必须提供 "baseRoute"',
+        'createApiDataSource：必須提供 "baseRoute"',
+        'createApiDataSource: "baseRoute" is required',
+      ),
+    );
   }
   /** 请求或读取 `root` 时再解析，避免 SSR 尚无 location 时在创建阶段抛错。 */
   const apiRoot = (): string => resolveApiRoot(opts.baseRoute, opts.resource);

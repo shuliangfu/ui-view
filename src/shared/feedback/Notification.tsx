@@ -25,6 +25,7 @@ import type {
 } from "./notification-store.ts";
 import { closeNotification, notificationList } from "./notification-store.ts";
 import { getBrowserBodyPortalHost } from "./portal-host.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 const typeIconClasses: Record<NotificationType, string> = {
   success: "text-green-600 dark:text-green-400",
@@ -69,9 +70,16 @@ export interface NotificationMessages {
   close: string;
 }
 
-export const defaultNotificationMessages: NotificationMessages = {
-  close: "关闭",
-};
+export const defaultNotificationMessages: NotificationMessages =
+  localizedDefaults(
+    {
+      close: "关闭",
+    },
+    { close: "Close" },
+    {
+      close: "關閉",
+    },
+  );
 
 /** 单条通知项 */
 function NotificationItemEl({ item }: { item: NotificationItem }) {

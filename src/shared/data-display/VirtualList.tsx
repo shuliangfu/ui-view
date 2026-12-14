@@ -14,6 +14,7 @@ import {
 } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import { isHtmlElement } from "../dom-guards.ts";
+import { uiViewText } from "../../locale.ts";
 
 export interface VirtualListProps<T = unknown> {
   /** 数据源 */
@@ -121,7 +122,9 @@ export function VirtualList<T = unknown>(
         if (totalCount === 0) {
           return (
             empty ?? (
-              <div class="p-6 text-center text-sm text-slate-400">暂无数据</div>
+              <div class="p-6 text-center text-sm text-slate-400">
+                {uiViewText("暂无数据", "暫無資料", "No data")}
+              </div>
             )
           );
         }
@@ -131,7 +134,11 @@ export function VirtualList<T = unknown>(
         if (fixed == null && dyn == null) {
           return (
             <div class="p-4 text-sm text-red-500">
-              VirtualList 需要 `itemHeight` 或 `getItemHeight`
+              {uiViewText(
+                "VirtualList 需要 `itemHeight` 或 `getItemHeight`",
+                "VirtualList 需要 `itemHeight` 或 `getItemHeight`",
+                "VirtualList requires `itemHeight` or `getItemHeight`",
+              )}
             </div>
           );
         }

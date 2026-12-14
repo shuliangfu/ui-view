@@ -4,16 +4,14 @@
  */
 
 import type { JSXRenderable } from "@dreamer/view";
-import { twMerge } from "tailwind-merge"
-import {
-  highlightPrismCode,
-  PRISM_LANG_ALLOW,
-} from "../prism-languages.ts";
+import { twMerge } from "tailwind-merge";
+import { highlightPrismCode, PRISM_LANG_ALLOW } from "../prism-languages.ts";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
-import { IconCopy } from "../basic/icons/Copy.tsx"
-import { toast } from "../feedback/toast-store.ts"
-import { PRISM_TOKEN_CSS } from "../prism-token-styles.ts"
+import { IconCopy } from "../basic/icons/Copy.tsx";
+import { toast } from "../feedback/toast-store.ts";
+import { PRISM_TOKEN_CSS } from "../prism-token-styles.ts";
 import { isHtmlElement } from "../dom-guards.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 已注入 Prism token CSS 的 Document（Document once）。 */
 const prismTokenCssInjectedForDoc: WeakMap<Document, boolean> = new WeakMap();
@@ -94,14 +92,28 @@ export interface CodeBlockMessages {
 }
 
 /** 默认中文文案 */
-export const defaultCodeBlockMessages: CodeBlockMessages = {
+export const defaultCodeBlockMessages: CodeBlockMessages = localizedDefaults({
   windowClose: "关闭",
   windowMinimize: "最小化",
   windowMaximize: "最大化",
   copy: "复制",
   copySuccess: "复制成功",
   copyFail: "复制失败",
-};
+}, {
+  windowClose: "Close",
+  windowMinimize: "Minimize",
+  windowMaximize: "Maximize",
+  copy: "Copy",
+  copySuccess: "Copied",
+  copyFail: "Copy failed",
+}, {
+  windowClose: "關閉",
+  windowMinimize: "最小化",
+  windowMaximize: "最大化",
+  copy: "複製",
+  copySuccess: "複製成功",
+  copyFail: "複製失敗",
+});
 
 export function CodeBlock(props: CodeBlockProps): JSXRenderable {
   const {
@@ -180,8 +192,7 @@ export function CodeBlock(props: CodeBlockProps): JSXRenderable {
     const marked = wrapper as HTMLElement & { _codeBlockStyle?: boolean };
     if (marked._codeBlockStyle) return;
 
-    const doc =
-      wrapper.ownerDocument ??
+    const doc = wrapper.ownerDocument ??
       (typeof globalThis.document !== "undefined"
         ? globalThis.document
         : undefined);
@@ -240,9 +251,11 @@ export function CodeBlock(props: CodeBlockProps): JSXRenderable {
           </div>
         )
         : null}
-      {/* 代码区域：复制按钮放在右上角，不占标题栏。
+      {
+        /* 代码区域：复制按钮放在右上角，不占标题栏。
         有 maxHeight 时，行号与代码共用同一个 overflow-auto 容器，竖向滚动必然同步；
-        行号 sticky 在左侧，横向滚动时长行移动、行号不跟着跑。复制按钮在滚动层外。 */}
+        行号 sticky 在左侧，横向滚动时长行移动、行号不跟着跑。复制按钮在滚动层外。 */
+      }
       <div class="relative overflow-hidden">
         {copyable && (
           <button
@@ -262,48 +275,48 @@ export function CodeBlock(props: CodeBlockProps): JSXRenderable {
           )}
           style={maxHeightStyle}
         >
-        <div class="flex min-w-0 items-start">
-        {showLineNumbers && lineCount > 0
-          ? (
-            <div
-              class="sticky left-0 z-1 shrink-0 self-start min-w-10 select-none py-3 px-2 font-mono text-xs text-slate-400 dark:text-slate-500 border-r border-slate-200 dark:border-slate-600 bg-slate-100/50 dark:bg-slate-800/50"
-              aria-hidden
-            >
-              {/** 行号列：每格 min-h 与正文 text-xs×leading-relaxed 对齐（1.421875rem） */}
-              {lines.map((_, i) => (
+          <div class="flex min-w-0 items-start">
+            {showLineNumbers && lineCount > 0
+              ? (
                 <div
-                  key={i}
-                  class="flex w-full min-h-[1.421875rem] items-center justify-center tabular-nums"
+                  class="sticky left-0 z-1 shrink-0 self-start min-w-10 select-none py-3 px-2 font-mono text-xs text-slate-400 dark:text-slate-500 border-r border-slate-200 dark:border-slate-600 bg-slate-100/50 dark:bg-slate-800/50"
+                  aria-hidden
                 >
-                  {lineNumberStart + i}
+                  {/** 行号列：每格 min-h 与正文 text-xs×leading-relaxed 对齐（1.421875rem） */}
+                  {lines.map((_, i) => (
+                    <div
+                      key={i}
+                      class="flex w-full min-h-[1.421875rem] items-center justify-center tabular-nums"
+                    >
+                      {lineNumberStart + i}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          )
-          : null}
-        <pre
-          class={twMerge(
-            "m-0 min-w-0 flex-1 self-start p-3 font-mono leading-relaxed",
-            maxHeight != null ? "overflow-visible" : "overflow-auto",
-            showLineNumbers && "pl-4",
-            copyable && "pr-12",
-            wrapLongLines && "whitespace-pre-wrap wrap-break-word",
-            !wrapLongLines && "whitespace-pre",
-            preClass,
-          )}
-        >
+              )
+              : null}
+            {/* 窄屏下避免父级 flex/min-width 把 pre 压成极窄导致逐字竖排；break-normal 已含 overflow-wrap/word-break（Tailwind v4 勿再写任意属性） */}
+            <pre
+              class={twMerge(
+                "m-0 min-w-0 flex-1 self-start p-3 font-mono leading-relaxed",
+                maxHeight != null ? "overflow-visible" : "overflow-auto",
+                showLineNumbers && "pl-4",
+                copyable && "pr-12",
+                wrapLongLines && "whitespace-pre-wrap wrap-break-word",
+                !wrapLongLines && "whitespace-pre",
+                preClass,
+              )}
+            >
           <code
             ref={setCodeRef}
             class={twMerge(
               `language-${(language ?? "plaintext").toLowerCase()}`,
-              /* 窄屏下避免父级 flex/min-width 把 pre 压成极窄导致逐字竖排；`break-normal` 已含 overflow-wrap/word-break（Tailwind v4 勿再写任意属性） */
               "inline-block min-w-full w-max whitespace-pre text-left break-normal",
               codeClass,
             )}
           >
           </code>
-        </pre>
-        </div>
+            </pre>
+          </div>
         </div>
       </div>
     </div>

@@ -32,6 +32,7 @@ import {
   pickerPortalZClass,
   resolvePickerViewportAttach,
 } from "./picker-portal-utils.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 候选选项 */
 export interface MentionOption {
@@ -50,10 +51,17 @@ export interface MentionsMessages {
 }
 
 /** 默认中文文案 */
-export const defaultMentionsMessages: MentionsMessages = {
-  placeholder: "输入 @ 提及",
-  listbox: "提及候选",
-};
+export const defaultMentionsMessages: MentionsMessages = localizedDefaults(
+  {
+    placeholder: "输入 @ 提及",
+    listbox: "提及候选",
+  },
+  { placeholder: "Type @ to mention", listbox: "Mention suggestions" },
+  {
+    placeholder: "輸入 @ 提及",
+    listbox: "提及候選",
+  },
+);
 
 export interface MentionsProps {
   /** 尺寸，与 {@link import("./Input.tsx").Input} 相同：xs、sm、md、lg */

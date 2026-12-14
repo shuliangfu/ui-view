@@ -10,6 +10,7 @@ import { type MaybeSignal, readMaybeSignal } from "../form/maybe-signal.ts";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
 import { IconChevronUp } from "../basic/icons/ChevronUp.tsx";
 import { isHtmlElement } from "../dom-guards.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 滚动目标：不传为 window；传字符串为 document.querySelector 选择器；传函数返回元素 */
 export type BackTopTarget = (() => Element | null) | string | Element | null;
@@ -44,9 +45,15 @@ export interface BackTopMessages {
 }
 
 /** 默认中文文案 */
-export const defaultBackTopMessages: BackTopMessages = {
-  ariaLabel: "回到顶部",
-};
+export const defaultBackTopMessages: BackTopMessages = localizedDefaults(
+  {
+    ariaLabel: "回到顶部",
+  },
+  { ariaLabel: "Back to top" },
+  {
+    ariaLabel: "回到頂部",
+  },
+);
 
 type BackTopEntry = {
   el: HTMLElement;

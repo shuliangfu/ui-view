@@ -6,6 +6,7 @@
 import { createSignal, type JSXRenderable, onCleanup } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import { isHtmlElement } from "../../shared/dom-guards.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface IndexBarItem {
   /** 索引键（如 A、#） */
@@ -20,9 +21,15 @@ export interface IndexBarMessages {
   nav: string;
 }
 
-export const defaultIndexBarMessages: IndexBarMessages = {
-  nav: "索引",
-};
+export const defaultIndexBarMessages: IndexBarMessages = localizedDefaults(
+  {
+    nav: "索引",
+  },
+  { nav: "Index" },
+  {
+    nav: "索引",
+  },
+);
 
 export interface IndexBarProps {
   items: IndexBarItem[];

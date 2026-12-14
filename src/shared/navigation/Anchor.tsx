@@ -6,6 +6,7 @@
 import { twMerge } from "tailwind-merge";
 import type { JSXRenderable } from "@dreamer/view";
 import { type MaybeSignal, readMaybeSignal } from "../form/maybe-signal.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface AnchorLink {
   /** 唯一 key，与 activeKey 对应 */
@@ -36,9 +37,15 @@ export interface AnchorMessages {
 }
 
 /** 默认中文文案 */
-export const defaultAnchorMessages: AnchorMessages = {
-  navAriaLabel: "锚点导航",
-};
+export const defaultAnchorMessages: AnchorMessages = localizedDefaults(
+  {
+    navAriaLabel: "锚点导航",
+  },
+  { navAriaLabel: "Anchor navigation" },
+  {
+    navAriaLabel: "錨點導航",
+  },
+);
 
 /** 客户端用「当前路径 + hash」作为 href，避免 SPA 路由把仅 hash 的链接解析成根路径导致跳到首页 */
 function getAnchorHref(hashHref: string): string {

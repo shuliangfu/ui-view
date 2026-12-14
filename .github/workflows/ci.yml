@@ -11,6 +11,10 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # Run tests in Chinese: plugin messages follow LANGUAGE > LC_ALL > LANG
+  LANGUAGE: zh_CN.UTF-8
+  LC_ALL: zh_CN.UTF-8
+  LANG: zh_CN.UTF-8
   # Docs E2E: allow slow cold start on CI runners
   UI_VIEW_DOCS_DEV_START_MS: "180000"
 
@@ -27,7 +31,7 @@ jobs:
         ] # pin 24.04: ubuntu-latest is 26.04; Playwright 1.59.1 has no chromium for ubuntu26.04
     runs-on: ${{ matrix.os }}
     # docs-browser on macOS Deno regularly approaches ~2h; match Node headroom
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 
@@ -185,7 +189,7 @@ jobs:
         ] # pin 24.04: ubuntu-latest is 26.04; Playwright 1.59.1 has no chromium for ubuntu26.04
     runs-on: ${{ matrix.os }}
     # Playwright docs-browser is serialized (--max-concurrency=1); match Deno/Node headroom
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 
@@ -254,7 +258,8 @@ jobs:
           windows-latest,
         ] # pin 24.04: ubuntu-latest is 26.04; Playwright 1.59.1 has no chromium for ubuntu26.04
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+    # macOS Node docs-browser finishes slowly (~3h); 180 cancelled mid-run with work still progressing
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 

@@ -1,3 +1,4 @@
+import { localizedDefaults } from "../../locale.ts";
 /**
  * @module shared/data-display/carousel-types
  * @description Carousel 效果枚举、公开 props／文案与幻灯片元数据。
@@ -92,10 +93,17 @@ export interface CarouselMessages {
 }
 
 /** 默认中文文案 */
-export const defaultCarouselMessages: CarouselMessages = {
-  prev: "上一张",
-  next: "下一张",
-};
+export const defaultCarouselMessages: CarouselMessages = localizedDefaults(
+  {
+    prev: "上一张",
+    next: "下一张",
+  },
+  { prev: "Previous", next: "Next" },
+  {
+    prev: "上一張",
+    next: "下一張",
+  },
+);
 
 /**
  * 从 `props` 解析轮播数据来源与张数；在渲染 getter 内调用，避免 images/children 变更后仍用旧 count。

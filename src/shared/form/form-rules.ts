@@ -1,3 +1,4 @@
+import { localizedDefaults } from "../../locale.ts";
 /**
  * Form 校验规则类型与执行器。
  *
@@ -51,7 +52,7 @@ export type FormRule = {
 export type FormValidateTrigger = "change" | "blur" | "submit";
 
 /** 内置规则默认文案 */
-const DEFAULT_MESSAGES = {
+const DEFAULT_MESSAGES = localizedDefaults({
   required: "此项为必填",
   whitespace: "不能为空白字符",
   minString: (n: number) => `至少 ${n} 个字符`,
@@ -66,7 +67,37 @@ const DEFAULT_MESSAGES = {
   typeBoolean: "须为布尔值",
   typeArray: "须为数组",
   equals: "两次输入不一致",
-} as const;
+}, {
+  required: "This field is required",
+  whitespace: "Cannot be only whitespace",
+  minString: (n: number) => `Must be at least ${n} characters`,
+  maxString: (n: number) => `Must be at most ${n} characters`,
+  minNumber: (n: number) => `Must be at least ${n}`,
+  maxNumber: (n: number) => `Must be at most ${n}`,
+  pattern: "Invalid format",
+  email: "Please enter a valid email",
+  url: "Please enter a valid URL",
+  typeString: "Must be a string",
+  typeNumber: "Must be a number",
+  typeBoolean: "Must be a boolean",
+  typeArray: "Must be an array",
+  equals: "The two inputs do not match",
+}, {
+  required: "此項為必填",
+  whitespace: "不能為空白字元",
+  minString: (n: number) => `至少 ${n} 個字元`,
+  maxString: (n: number) => `最多 ${n} 個字元`,
+  minNumber: (n: number) => `不能小於 ${n}`,
+  maxNumber: (n: number) => `不能大於 ${n}`,
+  pattern: "格式不正確",
+  email: "請輸入有效電子郵件",
+  url: "請輸入有效 URL",
+  typeString: "須為字串",
+  typeNumber: "須為數字",
+  typeBoolean: "須為布林值",
+  typeArray: "須為陣列",
+  equals: "兩次輸入不一致",
+});
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

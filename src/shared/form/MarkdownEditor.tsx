@@ -46,6 +46,7 @@ import {
 } from "./upload-http.ts";
 import { isDomElement, isHtmlElementOf } from "../dom-guards.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 预览展示方式 */
 export type MarkdownEditorPreviewMode = "off" | "split" | "tabs";
@@ -150,21 +151,50 @@ export interface MarkdownEditorMessages {
 }
 
 /** 默认中文文案 */
-export const defaultMarkdownEditorMessages: MarkdownEditorMessages = {
-  insertImage: "插入图片",
-  sourceLabel: "Markdown 源码",
-  previewLabel: "Markdown 预览",
-  renderPreview: "渲染预览",
-  toolbarAriaLabel: "Markdown 编辑器工具栏",
-  fullscreen: "全屏编辑",
-  fullscreenExit: "退出全屏",
-  textareaAriaLabel: "Markdown 源码",
-  previewEmpty:
-    `<p class="text-sm text-slate-400 dark:text-slate-500">开始输入 Markdown，预览区将显示渲染结果。</p>`,
-  previewError:
-    `<p class="text-red-600 dark:text-red-400 text-sm">Markdown 解析失败，请检查语法。</p>`,
-  charCount: (remaining, maxLength) => `剩余 ${remaining} / ${maxLength}`,
-};
+export const defaultMarkdownEditorMessages: MarkdownEditorMessages =
+  localizedDefaults({
+    insertImage: "插入图片",
+    sourceLabel: "Markdown 源码",
+    previewLabel: "Markdown 预览",
+    renderPreview: "渲染预览",
+    toolbarAriaLabel: "Markdown 编辑器工具栏",
+    fullscreen: "全屏编辑",
+    fullscreenExit: "退出全屏",
+    textareaAriaLabel: "Markdown 源码",
+    previewEmpty:
+      `<p class="text-sm text-slate-400 dark:text-slate-500">开始输入 Markdown，预览区将显示渲染结果。</p>`,
+    previewError:
+      `<p class="text-red-600 dark:text-red-400 text-sm">Markdown 解析失败，请检查语法。</p>`,
+    charCount: (remaining, maxLength) => `剩余 ${remaining} / ${maxLength}`,
+  }, {
+    insertImage: "Insert image",
+    sourceLabel: "Markdown source",
+    previewLabel: "Markdown preview",
+    renderPreview: "Render preview",
+    toolbarAriaLabel: "Markdown editor toolbar",
+    fullscreen: "Fullscreen editing",
+    fullscreenExit: "Exit fullscreen",
+    textareaAriaLabel: "Markdown source",
+    previewEmpty:
+      `<p class="text-sm text-slate-400 dark:text-slate-500">Start typing Markdown and the preview will appear here.</p>`,
+    previewError:
+      `<p class="text-red-600 dark:text-red-400 text-sm">Failed to parse Markdown. Please check the syntax.</p>`,
+    charCount: (remaining, maxLength) => `${remaining} / ${maxLength} left`,
+  }, {
+    insertImage: "插入圖片",
+    sourceLabel: "Markdown 原始碼",
+    previewLabel: "Markdown 預覽",
+    renderPreview: "渲染預覽",
+    toolbarAriaLabel: "Markdown 編輯器工具列",
+    fullscreen: "全螢幕編輯",
+    fullscreenExit: "退出全螢幕",
+    textareaAriaLabel: "Markdown 原始碼",
+    previewEmpty:
+      `<p class="text-sm text-slate-400 dark:text-slate-500">開始輸入 Markdown，預覽區將顯示渲染結果。</p>`,
+    previewError:
+      `<p class="text-red-600 dark:text-red-400 text-sm">Markdown 解析失敗，請檢查語法。</p>`,
+    charCount: (remaining, maxLength) => `剩餘 ${remaining} / ${maxLength}`,
+  });
 
 /** `parse` 默认与常见编辑器一致：GFM + 单换行转 `<br>` */
 const DEFAULT_PARSE: ParseOptions = {

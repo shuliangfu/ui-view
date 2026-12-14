@@ -22,6 +22,7 @@ import {
   resolvePaginationPreset,
 } from "./pagination-utils.ts";
 import { readPageSizeCookie, writePageSizeCookie } from "./page-size-cookie.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export {
   PAGE_SIZE_COOKIE,
@@ -68,7 +69,7 @@ export interface PaginationMessages {
 }
 
 /** 默认中文文案 */
-export const defaultPaginationMessages: PaginationMessages = {
+export const defaultPaginationMessages: PaginationMessages = localizedDefaults({
   nav: "分页",
   first: "第一页",
   prev: "上一页",
@@ -81,7 +82,33 @@ export const defaultPaginationMessages: PaginationMessages = {
   pageUnit: "页",
   totalText: (total) => `共 ${total} 条`,
   simpleCurrent: (page, totalPages) => `第 ${page} / ${totalPages} 页`,
-};
+}, {
+  nav: "Pagination",
+  first: "First page",
+  prev: "Previous page",
+  next: "Next page",
+  last: "Last page",
+  pageLabel: (p) => `Page ${p}`,
+  pageSize: "Items per page",
+  pageSizeUnit: (n) => `${n} / page`,
+  jumpTo: "Go to",
+  pageUnit: "",
+  totalText: (total) => `${total} items`,
+  simpleCurrent: (page, totalPages) => `${page} / ${totalPages}`,
+}, {
+  nav: "分頁",
+  first: "第一頁",
+  prev: "上一頁",
+  next: "下一頁",
+  last: "最後一頁",
+  pageLabel: (p) => `第 ${p} 頁`,
+  pageSize: "每頁條數",
+  pageSizeUnit: (n) => `${n} 條/頁`,
+  jumpTo: "跳至",
+  pageUnit: "頁",
+  totalText: (total) => `共 ${total} 條`,
+  simpleCurrent: (page, totalPages) => `第 ${page} / ${totalPages} 頁`,
+});
 
 /** 分页尺寸：影响页码按钮、条数 Select、跳转输入框；默认 md（现视觉） */
 export type PaginationSize = "xs" | "sm" | "md" | "lg";

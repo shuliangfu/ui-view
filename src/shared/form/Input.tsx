@@ -37,6 +37,7 @@ import {
   readMaybeSignal,
 } from "./maybe-signal.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /**
  * Input 内置文案。
@@ -47,9 +48,15 @@ export interface InputMessages {
 }
 
 /** 默认中文文案 */
-export const defaultInputMessages: InputMessages = {
-  clear: "清除",
-};
+export const defaultInputMessages: InputMessages = localizedDefaults(
+  {
+    clear: "清除",
+  },
+  { clear: "Clear" },
+  {
+    clear: "清除",
+  },
+);
 
 export interface InputProps {
   /** 尺寸 */

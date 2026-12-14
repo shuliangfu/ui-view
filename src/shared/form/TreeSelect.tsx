@@ -46,6 +46,7 @@ import { FormItemControlIdContext } from "./form-item-control-id.ts";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import type { SizeVariant } from "../types.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface TreeSelectOption {
   value: string;
@@ -74,7 +75,7 @@ export interface TreeSelectMessages {
 }
 
 /** 默认中文文案 */
-export const defaultTreeSelectMessages: TreeSelectMessages = {
+export const defaultTreeSelectMessages: TreeSelectMessages = localizedDefaults({
   placeholder: "请选择",
   triggerFallback: "树形选择",
   listbox: "树形选项",
@@ -82,7 +83,23 @@ export const defaultTreeSelectMessages: TreeSelectMessages = {
   searchPlaceholder: "搜索",
   noMatch: "无匹配选项",
   loading: "加载中…",
-};
+}, {
+  placeholder: "Please select",
+  triggerFallback: "Tree select",
+  listbox: "Tree options",
+  clear: "Clear",
+  searchPlaceholder: "Search",
+  noMatch: "No matching options",
+  loading: "Loading…",
+}, {
+  placeholder: "請選擇",
+  triggerFallback: "樹形選擇",
+  listbox: "樹形選項",
+  clear: "清除",
+  searchPlaceholder: "搜尋",
+  noMatch: "無匹配選項",
+  loading: "載入中…",
+});
 
 export interface TreeSelectProps {
   options: TreeSelectOption[];

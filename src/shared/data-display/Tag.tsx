@@ -6,6 +6,7 @@
 import { twMerge } from "tailwind-merge";
 import type { JSXRenderable } from "@dreamer/view";
 import type { ColorVariant, SizeVariant } from "../types.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface TagProps {
   /** 标签内容 */
@@ -37,9 +38,15 @@ export interface TagMessages {
 }
 
 /** 默认中文文案 */
-export const defaultTagMessages: TagMessages = {
-  close: "关闭",
-};
+export const defaultTagMessages: TagMessages = localizedDefaults(
+  {
+    close: "关闭",
+  },
+  { close: "Close" },
+  {
+    close: "關閉",
+  },
+);
 
 const sizeClasses: Record<SizeVariant, string> = {
   xs: "text-xs px-1.5 py-0.5 gap-1",

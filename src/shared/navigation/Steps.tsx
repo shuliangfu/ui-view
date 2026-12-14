@@ -13,6 +13,7 @@ import { isHtmlElement } from "../dom-guards.ts";
 import { twMerge } from "tailwind-merge";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
 import { IconCheck } from "../basic/icons/Check.tsx";
+import { localizedDefaults } from "../../locale.ts";
 
 export type StepStatus = "wait" | "process" | "finish" | "error";
 
@@ -53,9 +54,15 @@ export interface StepsMessages {
 }
 
 /** 默认中文文案 */
-export const defaultStepsMessages: StepsMessages = {
-  ariaLabel: "步骤",
-};
+export const defaultStepsMessages: StepsMessages = localizedDefaults(
+  {
+    ariaLabel: "步骤",
+  },
+  { ariaLabel: "Steps" },
+  {
+    ariaLabel: "步驟",
+  },
+);
 
 function getStatus(
   index: number,

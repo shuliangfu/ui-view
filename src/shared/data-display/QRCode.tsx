@@ -7,15 +7,22 @@ import { createMemo, type JSXRenderable } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import { type MaybeSignal, readMaybeSignal } from "../form/maybe-signal.ts";
 import { qrMatrix } from "./qrcode-matrix.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface QRCodeMessages {
   /** 无障碍说明；显式 `aria-label` 优先 */
   label: string;
 }
 
-export const defaultQRCodeMessages: QRCodeMessages = {
-  label: "二维码",
-};
+export const defaultQRCodeMessages: QRCodeMessages = localizedDefaults(
+  {
+    label: "二维码",
+  },
+  { label: "QR code" },
+  {
+    label: "二維碼",
+  },
+);
 
 export interface QRCodeProps {
   /** 编码内容 */

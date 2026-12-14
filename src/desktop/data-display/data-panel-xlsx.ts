@@ -1,3 +1,4 @@
+import { uiViewText } from "../../locale.ts";
 /**
  * 零依赖 xlsx（OOXML）读写：写出真正的 .xlsx 工作簿（ZIP「存储」模式，无压缩），
  * 首行表头加粗白字蓝底并冻结，数字单元格为数值类型，文本使用 inlineStr。
@@ -281,13 +282,27 @@ export async function unzipEntries(
       break;
     }
   }
-  if (eocd < 0) throw new Error("invalid zip: EOCD missing");
+  if (eocd < 0) {
+    throw new Error(
+      uiViewText(
+        "无效的 zip：缺少 EOCD",
+        "無效的 zip：缺少 EOCD",
+        "invalid zip: EOCD missing",
+      ),
+    );
+  }
   const count = dv.getUint16(eocd + 10, true);
   let cd = dv.getUint32(eocd + 16, true);
   const out = new Map<string, Uint8Array>();
   for (let i = 0; i < count; i++) {
     if (dv.getUint32(cd, true) !== 0x02014b50) {
-      throw new Error("invalid zip: central directory");
+      throw new Error(
+        uiViewText(
+          "无效的 zip：中央目录损坏",
+          "無效的 zip：中央目錄損壞",
+          "invalid zip: central directory",
+        ),
+      );
     }
     const method = dv.getUint16(cd + 10, true);
     const compSize = dv.getUint32(cd + 20, true);
@@ -298,7 +313,13 @@ export async function unzipEntries(
     const lho = dv.getUint32(cd + 42, true);
     const name = dec.decode(zip.subarray(cd + 46, cd + 46 + nameLen));
     if (dv.getUint32(lho, true) !== 0x04034b50) {
-      throw new Error(`invalid zip local header: ${name}`);
+      throw new Error(
+        uiViewText(
+          `无效的 zip 本地文件头：${name}`,
+          `無效的 zip 本地檔案標頭：${name}`,
+          `invalid zip local header: ${name}`,
+        ),
+      );
     }
     const lMethod = dv.getUint16(lho + 8, true);
     const lNameLen = dv.getUint16(lho + 26, true);
@@ -311,7 +332,13 @@ export async function unzipEntries(
     let data: Uint8Array;
     if (m === 0) data = raw;
     else if (m === 8) data = await inflateRaw(raw);
-    else throw new Error(`unsupported zip method ${m} for ${name}`);
+    else {throw new Error(
+        uiViewText(
+          `不支持的 zip 压缩方法 ${m}：${name}`,
+          `不支援的 zip 壓縮方法 ${m}：${name}`,
+          `unsupported zip method ${m} for ${name}`,
+        ),
+      );}
     if (uncompSize && data.length !== uncompSize && m === 0) {
       // 存储模式下长度应一致；deflate 后以实际为准
     }
@@ -423,7 +450,15 @@ export async function parseXlsx(
   }
   const sheetBytes = files.get(sheetPath) ??
     files.get("xl/worksheets/sheet1.xml");
-  if (!sheetBytes) throw new Error("xlsx worksheet missing");
+  if (!sheetBytes) {
+    throw new Error(
+      uiViewText(
+        "xlsx 缺少工作表",
+        "xlsx 缺少工作表",
+        "xlsx worksheet missing",
+      ),
+    );
+  }
   const sstBytes = files.get("xl/sharedStrings.xml");
   const shared = sstBytes ? parseSharedStrings(dec.decode(sstBytes)) : [];
   const matrix = parseSheetXmlToMatrix(dec.decode(sheetBytes), shared);

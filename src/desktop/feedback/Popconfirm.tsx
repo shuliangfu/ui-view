@@ -43,6 +43,7 @@ import {
 } from "./popFixedStyle.ts";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
 import { IconHelpCircle } from "../../shared/basic/icons/HelpCircle.tsx";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 含 `auto`：优选上方，边挡住则朝相反方向展开；写死方位不翻转 */
 export type PopconfirmPlacement = AutoPopPlacement;
@@ -110,10 +111,17 @@ export interface PopconfirmMessages {
 }
 
 /** 默认中文文案 */
-export const defaultPopconfirmMessages: PopconfirmMessages = {
-  ok: "确定",
-  cancel: "取消",
-};
+export const defaultPopconfirmMessages: PopconfirmMessages = localizedDefaults(
+  {
+    ok: "确定",
+    cancel: "取消",
+  },
+  { ok: "OK", cancel: "Cancel" },
+  {
+    ok: "確定",
+    cancel: "取消",
+  },
+);
 
 /** 标记气泡面板根节点，供文档 `click` 与 `composedPath` 判断是否点在面板内 */
 const POPCONFIRM_PANEL_ATTR = "data-dreamer-popconfirm-panel";
@@ -237,7 +245,7 @@ function buildPopconfirmTree(
                   <div class="text-sm mb-3">{title}</div>
                   {/* 脚序固定：确定在左、取消在右 */}
                   {() => (
-                    <div class="flex justify-end gap-2">
+                    <div class="flex flex-nowrap items-center justify-end gap-2">
                       <Button
                         type="button"
                         variant={okVariant}

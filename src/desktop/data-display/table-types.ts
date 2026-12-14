@@ -5,6 +5,7 @@
 
 import type { MaybeSignal } from "../../shared/form/maybe-signal.ts";
 import type { SizeVariant } from "../../shared/types.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /** Table 底部分页：与 {@link ../../shared/navigation/Pagination.tsx} 视觉对齐 */
 export const TABLE_PAGINATION_BTN_CLS =
@@ -222,7 +223,7 @@ export interface TableMessages {
 }
 
 /** 默认中文文案 */
-export const defaultTableMessages: TableMessages = {
+export const defaultTableMessages: TableMessages = localizedDefaults({
   loading: "加载中…",
   emptyText: "暂无数据",
   yes: "是",
@@ -237,6 +238,36 @@ export const defaultTableMessages: TableMessages = {
   paginationOfPages: (current, total) => `第 ${current} / ${total} 页`,
   pageSize: "每页条数",
   pageSizeUnit: (n) => `${n} 条/页`,
-};
+}, {
+  loading: "Loading…",
+  emptyText: "No data",
+  yes: "Yes",
+  no: "No",
+  doubleClickToEdit: "Double-click to edit",
+  paginationAriaLabel: "Table pagination",
+  prev: "Previous page",
+  next: "Next page",
+  pageLabel: (p) => `Page ${p}`,
+  paginationRange: (from, to, total) => `${from}–${to} of ${total}`,
+  paginationTotalZero: (total) => `${total} items`,
+  paginationOfPages: (current, total) => `Page ${current} / ${total}`,
+  pageSize: "Items per page",
+  pageSizeUnit: (n) => `${n} / page`,
+}, {
+  loading: "載入中…",
+  emptyText: "暫無資料",
+  yes: "是",
+  no: "否",
+  doubleClickToEdit: "雙擊編輯",
+  paginationAriaLabel: "表格分頁",
+  prev: "上一頁",
+  next: "下一頁",
+  pageLabel: (p) => `第 ${p} 頁`,
+  paginationRange: (from, to, total) => `第 ${from}–${to} 條 / 共 ${total} 條`,
+  paginationTotalZero: (total) => `共 ${total} 條`,
+  paginationOfPages: (current, total) => `第 ${current} / ${total} 頁`,
+  pageSize: "每頁條數",
+  pageSizeUnit: (n) => `${n} 條/頁`,
+});
 
 /** 当前编辑中的单元格（与 editingCell signal 存值一致） */

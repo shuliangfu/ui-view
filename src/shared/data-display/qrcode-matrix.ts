@@ -1,3 +1,5 @@
+import { uiViewText } from "../../locale.ts";
+
 /**
  * @module shared/data-display/qrcode-matrix
  * @description 最小二维码矩阵生成（字节模式、纠错 M、版本自选）；供 {@link QRCode} 使用，无第三方依赖。
@@ -154,7 +156,15 @@ export function qrMatrix(text: string): boolean[][] {
     const ccBits = ver < 10 ? 8 : 16;
     if (4 + ccBits + bytes.length * 8 <= dataCodewords(ver) * 8) break;
   }
-  if (ver > 40) throw new Error("二维码内容太长");
+  if (ver > 40) {
+    throw new Error(
+      uiViewText(
+        "二维码内容太长",
+        "QR 碼內容太長",
+        "QR code content is too long",
+      ),
+    );
+  }
 
   // 2. 数据位流: 模式 0100 + 长度 + 数据 + 结束符 + 补齐
   const bits: number[] = [];

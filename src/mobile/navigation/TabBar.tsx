@@ -11,6 +11,7 @@ import {
   type ControlledStringInput,
   readControlledStringInput,
 } from "../../shared/feedback/controlled-open.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface TabBarItem {
   /** 唯一 key */
@@ -49,9 +50,15 @@ export interface TabBarMessages {
 }
 
 /** 默认中文文案 */
-export const defaultTabBarMessages: TabBarMessages = {
-  navAriaLabel: "底部导航",
-};
+export const defaultTabBarMessages: TabBarMessages = localizedDefaults(
+  {
+    navAriaLabel: "底部导航",
+  },
+  { navAriaLabel: "Bottom navigation" },
+  {
+    navAriaLabel: "底部導航",
+  },
+);
 
 export function TabBar(props: TabBarProps): JSXRenderable {
   const {

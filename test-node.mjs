@@ -129,17 +129,21 @@ const port = await findPort(3000);
 const baseUrl = `http://127.0.0.1:${port}`;
 console.log(`▶ shared docs server on ${baseUrl}`);
 
-const docsProc = spawn("deno", ["run", "-A", "src/main.ts"], {
-  cwd: DOCS_ROOT,
-  env: {
-    ...process.env,
-    PORT: String(port),
-    UI_VIEW_DOCS_BROWSER_E2E: "1",
-    CI: "true",
-  },
-  stdio: "inherit",
-  detached: false,
-});
+function spawnDocs(docsPort) {
+  return spawn("deno", ["run", "-A", "src/main.ts"], {
+    cwd: DOCS_ROOT,
+    env: {
+      ...process.env,
+      PORT: String(docsPort),
+      UI_VIEW_DOCS_BROWSER_E2E: "1",
+      CI: "true",
+    },
+    stdio: "inherit",
+    detached: false,
+  });
+}
+
+let docsProc = null;
 
 function shutdownDocs() {
   try {
@@ -171,16 +175,36 @@ const childEnv = {
 
 let failed = 0;
 try {
-  try {
-    await waitHttpOk(
-      baseUrl + "/",
-      Number.isFinite(startMs) ? startMs : 180000,
-    );
-    console.log(`✓ docs server ready`);
-  } catch (e) {
-    console.error(e);
+  // Windows CI 偶发 Deno npm 原生绑定初始化报 Access is denied (os error 5)，
+  // 导致 docs 进程退出而 Node 只看到 waitHttpOk 超时。启动失败时杀进程重试。
+  const docsDeadline = Number.isFinite(startMs) ? startMs : 180000;
+  const docsAttempts = process.platform === "win32" ? 3 : 1;
+  let docsReady = false;
+  let lastDocsErr;
+  for (let attempt = 1; attempt <= docsAttempts; attempt++) {
+    shutdownDocs();
+    docsProc = spawnDocs(port);
+    try {
+      await waitHttpOk(baseUrl + "/", docsDeadline);
+      docsReady = true;
+      console.log(`✓ docs server ready`);
+      break;
+    } catch (e) {
+      lastDocsErr = e;
+      console.error(
+        `docs server start attempt ${attempt}/${docsAttempts} failed:`,
+        e,
+      );
+      shutdownDocs();
+      if (attempt < docsAttempts) {
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+  }
+  if (!docsReady) {
+    console.error(lastDocsErr);
     process.exitCode = 1;
-    throw e;
+    throw lastDocsErr;
   }
 
   for (const file of testFiles) {

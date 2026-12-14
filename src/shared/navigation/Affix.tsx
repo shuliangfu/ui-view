@@ -9,6 +9,7 @@ import type { JSXRenderable } from "@dreamer/view";
 import { createPortal } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import { isHtmlElement } from "../dom-guards.ts";
+import { uiViewClientLogger } from "../../client-logger.ts";
 
 /** 浮层 z-index，需高于常见顶栏（如 z-50） */
 const AFFIX_PORTAL_Z = 1030;
@@ -29,7 +30,7 @@ let affixDebugSeq = 0;
  */
 function affixDbg(...args: unknown[]) {
   if (!AFFIX_DEBUG) return;
-  console.log("[Affix]", ...args);
+  uiViewClientLogger.debug("[Affix]", ...args);
 }
 
 /** IO 用的细阈值，主栏滚动时也能较密地触发回调（避免只靠 scroll 漏事件） */

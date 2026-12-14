@@ -8,6 +8,7 @@ import type { JSXRenderable } from "@dreamer/view";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
 import { IconArrowLeft } from "../basic/icons/ArrowLeft.tsx";
 import type { BreadcrumbItem } from "./breadcrumb-types.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface PageHeaderProps {
   /** 主标题 */
@@ -37,10 +38,17 @@ export interface PageHeaderMessages {
 }
 
 /** 默认中文文案 */
-export const defaultPageHeaderMessages: PageHeaderMessages = {
-  breadcrumbAriaLabel: "面包屑",
-  back: "返回",
-};
+export const defaultPageHeaderMessages: PageHeaderMessages = localizedDefaults(
+  {
+    breadcrumbAriaLabel: "面包屑",
+    back: "返回",
+  },
+  { breadcrumbAriaLabel: "Breadcrumb", back: "Back" },
+  {
+    breadcrumbAriaLabel: "麵包屑",
+    back: "返回",
+  },
+);
 
 export function PageHeader(props: PageHeaderProps): JSXRenderable {
   const {

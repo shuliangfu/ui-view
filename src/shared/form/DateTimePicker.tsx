@@ -70,6 +70,9 @@ import { pickerCalendarIconProps } from "./picker-trigger-icon.ts";
 import { PickerTriggerText } from "./picker-trigger-text.tsx";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
+import { uiViewClientLogger } from "../../client-logger.ts";
+import { uiViewText } from "../../locale.ts";
 
 /** range 模式受控值（每项为 `YYYY-MM-DD HH:mm`） */
 export interface DateTimePickerRangeValue {
@@ -121,23 +124,56 @@ export interface DateTimePickerMessages {
 }
 
 /** 默认中文文案 */
-export const defaultDateTimePickerMessages: DateTimePickerMessages = {
-  placeholder: "请选择日期时间",
-  dialog: "选择日期与时间",
-  confirm: "确定",
-  cancel: "取消",
-  rangePlaceholder: "…",
-  multipleSummary: (count) => `${count} 个日期时间`,
-  hour: "时",
-  minute: "分",
-  second: "秒",
-  start: "开始",
-  end: "结束",
-  startWithValue: (v) => `开始 · ${v}`,
-  endWithValue: (v) => `结束 · ${v}`,
-  calendarNav: {},
-  clear: "清除",
-};
+export const defaultDateTimePickerMessages: DateTimePickerMessages =
+  localizedDefaults({
+    placeholder: "请选择日期时间",
+    dialog: "选择日期与时间",
+    confirm: "确定",
+    cancel: "取消",
+    rangePlaceholder: "…",
+    multipleSummary: (count) => `${count} 个日期时间`,
+    hour: "时",
+    minute: "分",
+    second: "秒",
+    start: "开始",
+    end: "结束",
+    startWithValue: (v) => `开始 · ${v}`,
+    endWithValue: (v) => `结束 · ${v}`,
+    calendarNav: {},
+    clear: "清除",
+  }, {
+    placeholder: "Select date and time",
+    dialog: "Select date and time",
+    confirm: "OK",
+    cancel: "Cancel",
+    rangePlaceholder: "…",
+    multipleSummary: (count) => `${count} date times`,
+    hour: "Hour",
+    minute: "Minute",
+    second: "Second",
+    start: "Start",
+    end: "End",
+    startWithValue: (v) => `Start · ${v}`,
+    endWithValue: (v) => `End · ${v}`,
+    calendarNav: {},
+    clear: "Clear",
+  }, {
+    placeholder: "請選擇日期時間",
+    dialog: "選擇日期與時間",
+    confirm: "確定",
+    cancel: "取消",
+    rangePlaceholder: "…",
+    multipleSummary: (count) => `${count} 個日期時間`,
+    hour: "時",
+    minute: "分",
+    second: "秒",
+    start: "開始",
+    end: "結束",
+    startWithValue: (v) => `開始 · ${v}`,
+    endWithValue: (v) => `結束 · ${v}`,
+    calendarNav: {},
+    clear: "清除",
+  });
 
 export interface DateTimePickerProps {
   mode?: DateTimePickerMode;
@@ -239,19 +275,43 @@ function resolveDateTimePickerFormatSpec(
   const raw = format?.trim() || DEFAULT_DATETIME_FORMAT;
   const parsed = parseDateTimePickerFormat(raw);
   if (!parsed.ok) {
-    console.warn(
-      `[DateTimePicker] format 无效：${parsed.error}，已使用 ${DEFAULT_DATETIME_FORMAT}`,
+    uiViewClientLogger.warn(
+      uiViewText(
+        `[DateTimePicker] format 无效：${parsed.error}，已使用 ${DEFAULT_DATETIME_FORMAT}`,
+        `[DateTimePicker] format 無效：${parsed.error}，已使用 ${DEFAULT_DATETIME_FORMAT}`,
+        `[DateTimePicker] Invalid format: ${parsed.error}; using ${DEFAULT_DATETIME_FORMAT}`,
+      ),
     );
     const fb = parseDateTimePickerFormat(DEFAULT_DATETIME_FORMAT);
-    if (!fb.ok) throw new Error("[DateTimePicker] 内置默认 format 解析失败");
+    if (!fb.ok) {
+      throw new Error(
+        uiViewText(
+          "[DateTimePicker] 内置默认 format 解析失败",
+          "[DateTimePicker] 內建預設 format 解析失敗",
+          "[DateTimePicker] Failed to parse the built-in default format",
+        ),
+      );
+    }
     return fb.spec;
   }
   if (mode !== "single" && parsed.spec.dateGranularity !== "day") {
-    console.warn(
-      "[DateTimePicker] range/multiple 须使用含「日」的完整日期，已回退默认 format",
+    uiViewClientLogger.warn(
+      uiViewText(
+        "[DateTimePicker] range/multiple 须使用含「日」的完整日期，已回退默认 format",
+        "[DateTimePicker] range/multiple 須使用含「日」的完整日期，已回退預設 format",
+        "[DateTimePicker] range/multiple must use full dates that include the day; fell back to the default format",
+      ),
     );
     const fb = parseDateTimePickerFormat(DEFAULT_DATETIME_FORMAT);
-    if (!fb.ok) throw new Error("[DateTimePicker] 内置默认 format 解析失败");
+    if (!fb.ok) {
+      throw new Error(
+        uiViewText(
+          "[DateTimePicker] 内置默认 format 解析失败",
+          "[DateTimePicker] 內建預設 format 解析失敗",
+          "[DateTimePicker] Failed to parse the built-in default format",
+        ),
+      );
+    }
     return fb.spec;
   }
   if (
@@ -260,11 +320,23 @@ function resolveDateTimePickerFormatSpec(
       parsed.spec.timeGranularity === "minute" ||
       parsed.spec.timeGranularity === "second")
   ) {
-    console.warn(
-      "[DateTimePicker] range/multiple 时间至少须到「时+分」，已回退默认 format",
+    uiViewClientLogger.warn(
+      uiViewText(
+        "[DateTimePicker] range/multiple 时间至少须到「时+分」，已回退默认 format",
+        "[DateTimePicker] range/multiple 時間至少須到「時+分」，已回退預設 format",
+        "[DateTimePicker] range/multiple time must include at least hour and minute; fell back to the default format",
+      ),
     );
     const fb = parseDateTimePickerFormat(DEFAULT_DATETIME_FORMAT);
-    if (!fb.ok) throw new Error("[DateTimePicker] 内置默认 format 解析失败");
+    if (!fb.ok) {
+      throw new Error(
+        uiViewText(
+          "[DateTimePicker] 内置默认 format 解析失败",
+          "[DateTimePicker] 內建預設 format 解析失敗",
+          "[DateTimePicker] Failed to parse the built-in default format",
+        ),
+      );
+    }
     return fb.spec;
   }
   return parsed.spec;

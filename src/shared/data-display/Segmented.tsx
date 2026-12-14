@@ -12,6 +12,7 @@ import {
   type MaybeSignal,
 } from "../form/maybe-signal.ts";
 import type { SizeVariant } from "../types.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface SegmentedOption<T = string> {
   /** 选项值 */
@@ -58,9 +59,15 @@ export interface SegmentedMessages {
 }
 
 /** 默认中文文案 */
-export const defaultSegmentedMessages: SegmentedMessages = {
-  ariaLabel: "分段选择",
-};
+export const defaultSegmentedMessages: SegmentedMessages = localizedDefaults(
+  {
+    ariaLabel: "分段选择",
+  },
+  { ariaLabel: "Segmented control" },
+  {
+    ariaLabel: "分段選擇",
+  },
+);
 
 const sizeClasses: Record<SizeVariant, string> = {
   xs: "text-xs px-2 py-1",

@@ -27,6 +27,7 @@ import {
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
 import type { SizeVariant } from "../types.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /**
  * Textarea 内置文案。
@@ -37,9 +38,15 @@ export interface TextareaMessages {
 }
 
 /** 默认中文文案 */
-export const defaultTextareaMessages: TextareaMessages = {
-  remaining: (remaining, maxLength) => `剩余 ${remaining} / ${maxLength}`,
-};
+export const defaultTextareaMessages: TextareaMessages = localizedDefaults(
+  {
+    remaining: (remaining, maxLength) => `剩余 ${remaining} / ${maxLength}`,
+  },
+  { remaining: (remaining, maxLength) => `${remaining} / ${maxLength} left` },
+  {
+    remaining: (remaining, maxLength) => `剩餘 ${remaining} / ${maxLength}`,
+  },
+);
 
 export interface TextareaProps {
   /** 尺寸，与 {@link import("./Input.tsx").Input} 相同：xs、sm、md、lg */

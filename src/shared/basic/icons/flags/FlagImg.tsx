@@ -7,6 +7,7 @@ import type { JSXRenderable } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 
 import type { CountryFlagComponentProps } from "./countryFlagTypes.ts";
+import { localizedDefaults } from "../../../../locale.ts";
 
 /** FlagImg 内置文案 */
 export interface FlagImgMessages {
@@ -15,9 +16,15 @@ export interface FlagImgMessages {
 }
 
 /** 默认中文文案 */
-export const defaultFlagImgMessages: FlagImgMessages = {
-  emptySvgTitle: "空 SVG",
-};
+export const defaultFlagImgMessages: FlagImgMessages = localizedDefaults(
+  {
+    emptySvgTitle: "空 SVG",
+  },
+  { emptySvgTitle: "Empty SVG" },
+  {
+    emptySvgTitle: "空 SVG",
+  },
+);
 
 /**
  * 根 props：`svg` 为**完整** 1:1 国旗 XML 内容（`flag-icons` 风格）；其余为图标尺寸/样式/无障碍。

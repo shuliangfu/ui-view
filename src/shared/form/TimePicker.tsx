@@ -60,6 +60,9 @@ import { pickerCalendarIconProps } from "./picker-trigger-icon.ts";
 import { PickerTriggerText } from "./picker-trigger-text.tsx";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
+import { uiViewClientLogger } from "../../client-logger.ts";
+import { uiViewText } from "../../locale.ts";
 
 /** range 模式受控值 */
 export interface TimePickerRangeValue {
@@ -107,7 +110,7 @@ export interface TimePickerMessages {
 }
 
 /** 默认中文文案 */
-export const defaultTimePickerMessages: TimePickerMessages = {
+export const defaultTimePickerMessages: TimePickerMessages = localizedDefaults({
   placeholder: "请选择时间",
   dialog: "选择时间",
   confirm: "确定",
@@ -122,7 +125,37 @@ export const defaultTimePickerMessages: TimePickerMessages = {
   add: "加入已选",
   removeTitle: "点击移除",
   clear: "清除",
-};
+}, {
+  placeholder: "Select time",
+  dialog: "Select time",
+  confirm: "OK",
+  cancel: "Cancel",
+  rangePlaceholder: "…",
+  multipleSummary: (count) => `${count} times`,
+  hour: "Hour",
+  minute: "Minute",
+  second: "Second",
+  start: "Start",
+  end: "End",
+  add: "Add to selection",
+  removeTitle: "Click to remove",
+  clear: "Clear",
+}, {
+  placeholder: "請選擇時間",
+  dialog: "選擇時間",
+  confirm: "確定",
+  cancel: "取消",
+  rangePlaceholder: "…",
+  multipleSummary: (count) => `${count} 個時刻`,
+  hour: "時",
+  minute: "分",
+  second: "秒",
+  start: "開始",
+  end: "結束",
+  add: "加入已選",
+  removeTitle: "點擊移除",
+  clear: "清除",
+});
 
 export interface TimePickerProps {
   mode?: TimePickerMode;
@@ -194,11 +227,23 @@ function resolveTimePickerFormatSpec(
   const raw = format?.trim() || DEFAULT_TIME_FORMAT;
   const parsed = parseTimePickerFormat(raw);
   if (!parsed.ok) {
-    console.warn(
-      `[TimePicker] format 无效：${parsed.error}，已使用 ${DEFAULT_TIME_FORMAT}`,
+    uiViewClientLogger.warn(
+      uiViewText(
+        `[TimePicker] format 无效：${parsed.error}，已使用 ${DEFAULT_TIME_FORMAT}`,
+        `[TimePicker] format 無效：${parsed.error}，已使用 ${DEFAULT_TIME_FORMAT}`,
+        `[TimePicker] Invalid format: ${parsed.error}; using ${DEFAULT_TIME_FORMAT}`,
+      ),
     );
     const fb = parseTimePickerFormat(DEFAULT_TIME_FORMAT);
-    if (!fb.ok) throw new Error("[TimePicker] 内置默认 format 解析失败");
+    if (!fb.ok) {
+      throw new Error(
+        uiViewText(
+          "[TimePicker] 内置默认 format 解析失败",
+          "[TimePicker] 內建預設 format 解析失敗",
+          "[TimePicker] Failed to parse the built-in default format",
+        ),
+      );
+    }
     return fb.spec;
   }
   if (
@@ -207,11 +252,23 @@ function resolveTimePickerFormatSpec(
       parsed.spec.granularity === "minute" ||
       parsed.spec.granularity === "second")
   ) {
-    console.warn(
-      "[TimePicker] range/multiple 需至少到「时+分」，已回退 HH:mm",
+    uiViewClientLogger.warn(
+      uiViewText(
+        "[TimePicker] range/multiple 需至少到「时+分」，已回退 HH:mm",
+        "[TimePicker] range/multiple 需至少到「時+分」，已回退 HH:mm",
+        "[TimePicker] range/multiple need at least hour and minute; fell back to HH:mm",
+      ),
     );
     const fb = parseTimePickerFormat(DEFAULT_TIME_FORMAT);
-    if (!fb.ok) throw new Error("[TimePicker] 内置默认 format 解析失败");
+    if (!fb.ok) {
+      throw new Error(
+        uiViewText(
+          "[TimePicker] 内置默认 format 解析失败",
+          "[TimePicker] 內建預設 format 解析失敗",
+          "[TimePicker] Failed to parse the built-in default format",
+        ),
+      );
+    }
     return fb.spec;
   }
   return parsed.spec;

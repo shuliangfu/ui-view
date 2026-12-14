@@ -18,6 +18,7 @@ import {
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface ShareSheetOption {
   key: string;
@@ -43,11 +44,19 @@ export interface ShareSheetMessages {
   close: string;
 }
 
-export const defaultShareSheetMessages: ShareSheetMessages = {
-  cancel: "取消",
-  dialog: "分享",
-  close: "关闭",
-};
+export const defaultShareSheetMessages: ShareSheetMessages = localizedDefaults(
+  {
+    cancel: "取消",
+    dialog: "分享",
+    close: "关闭",
+  },
+  { cancel: "Cancel", dialog: "Share", close: "Close" },
+  {
+    cancel: "取消",
+    dialog: "分享",
+    close: "關閉",
+  },
+);
 
 export function ShareSheet(props: ShareSheetProps): JSXRenderable {
   const {

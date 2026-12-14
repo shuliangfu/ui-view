@@ -8,6 +8,7 @@ import { createMemo, For } from "@dreamer/view";
 import type { JSXRenderable } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import type { SizeVariant } from "../types.ts";
+import { uiViewText } from "../../locale.ts";
 
 export interface ListItemProps {
   /** 唯一 key */
@@ -302,7 +303,7 @@ export function List(props: ListProps): JSXRenderable {
       </div>
       {loading && (
         <div class="px-4 py-3 text-center text-sm text-slate-500 dark:text-slate-400">
-          加载中…
+          {uiViewText("加载中…", "載入中…", "Loading…")}
         </div>
       )}
       {loadMore != null && (

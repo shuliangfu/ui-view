@@ -147,6 +147,11 @@ async function exportCsvContains(
   await visible(menu);
   const csv = menu.getByTestId("dp-export-csv");
   await csv.waitFor({ state: "visible" });
+  // 页面底部示例上 bottom* 菜单可能先落到视口外；等进视口再点（placement=auto 翻转后也应很快满足）。
+  await eventually(async () => {
+    const box = await csv.boundingBox();
+    return !!box && box.y >= 0 && box.y + box.height <= 900;
+  });
   const event = page.waitForEvent("download");
   void event.catch(() => {});
   await csv.click({ delay: 180 });

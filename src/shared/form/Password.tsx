@@ -34,6 +34,7 @@ import {
   readMaybeSignal,
 } from "./maybe-signal.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /**
  * Password 内置文案。
@@ -54,14 +55,28 @@ export interface PasswordMessages {
 }
 
 /** 默认中文文案 */
-export const defaultPasswordMessages: PasswordMessages = {
+export const defaultPasswordMessages: PasswordMessages = localizedDefaults({
   show: "显示密码",
   hide: "隐藏密码",
   strengthText: (level) => `强度：${level}`,
   strengthWeak: "弱",
   strengthMedium: "中",
   strengthStrong: "强",
-};
+}, {
+  show: "Show password",
+  hide: "Hide password",
+  strengthText: (level) => `Strength: ${level}`,
+  strengthWeak: "Weak",
+  strengthMedium: "Medium",
+  strengthStrong: "Strong",
+}, {
+  show: "顯示密碼",
+  hide: "隱藏密碼",
+  strengthText: (level) => `強度：${level}`,
+  strengthWeak: "弱",
+  strengthMedium: "中",
+  strengthStrong: "強",
+});
 
 export interface PasswordProps {
   /** 尺寸 */

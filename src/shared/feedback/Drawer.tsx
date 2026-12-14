@@ -26,6 +26,7 @@ import {
   resolveRestoreFocusTarget,
   retainOutsideFocusListener,
 } from "./restore-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export type DrawerPlacement = "left" | "right";
 
@@ -105,10 +106,17 @@ export interface DrawerMessages {
 }
 
 /** 默认中文文案 */
-export const defaultDrawerMessages: DrawerMessages = {
-  close: "关闭",
-  mask: "遮罩",
-};
+export const defaultDrawerMessages: DrawerMessages = localizedDefaults(
+  {
+    close: "关闭",
+    mask: "遮罩",
+  },
+  { close: "Close", mask: "Mask" },
+  {
+    close: "關閉",
+    mask: "遮罩",
+  },
+);
 
 const defaultWidth = "360px";
 

@@ -15,6 +15,7 @@ import { FormItemControlIdContext } from "./form-item-control-id.ts";
 import { controlErrorBorder } from "./input-focus-ring.ts";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import type { SizeVariant } from "../types.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /**
  * Rate 内置文案。
@@ -25,9 +26,15 @@ export interface RateMessages {
 }
 
 /** 默认中文文案 */
-export const defaultRateMessages: RateMessages = {
-  starLabel: (idx) => `${idx} 星`,
-};
+export const defaultRateMessages: RateMessages = localizedDefaults(
+  {
+    starLabel: (idx) => `${idx} 星`,
+  },
+  { starLabel: (idx) => `${idx} stars` },
+  {
+    starLabel: (idx) => `${idx} 星`,
+  },
+);
 
 export interface RateProps {
   /** 尺寸，与 {@link import("./Input.tsx").Input} 相同：xs、sm、md、lg */

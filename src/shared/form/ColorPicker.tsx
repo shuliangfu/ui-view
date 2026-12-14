@@ -41,6 +41,7 @@ import {
 } from "./picker-portal-utils.ts";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /**
  * 命令式打开/关闭取色面板（与 {@link ColorPickerProps.pickerRef} 配合）。
@@ -88,15 +89,32 @@ export interface ColorPickerMessages {
 }
 
 /** 默认中文文案 */
-export const defaultColorPickerMessages: ColorPickerMessages = {
-  eyedropper: "屏幕取色",
-  eyedropperTitle: "取色器（需浏览器支持）",
-  hint: "拖动方格与色相条选择颜色",
-  confirm: "确定",
-  cancel: "取消",
-  dialog: "颜色选择",
-  swatchTrigger: (hex) => `选择颜色，当前 ${hex}`,
-};
+export const defaultColorPickerMessages: ColorPickerMessages =
+  localizedDefaults({
+    eyedropper: "屏幕取色",
+    eyedropperTitle: "取色器（需浏览器支持）",
+    hint: "拖动方格与色相条选择颜色",
+    confirm: "确定",
+    cancel: "取消",
+    dialog: "颜色选择",
+    swatchTrigger: (hex) => `选择颜色，当前 ${hex}`,
+  }, {
+    eyedropper: "Pick color from screen",
+    eyedropperTitle: "Eyedropper (requires browser support)",
+    hint: "Drag the square and hue bar to choose a color",
+    confirm: "OK",
+    cancel: "Cancel",
+    dialog: "Color picker",
+    swatchTrigger: (hex) => `Choose color, current ${hex}`,
+  }, {
+    eyedropper: "螢幕取色",
+    eyedropperTitle: "取色器（需瀏覽器支援）",
+    hint: "拖動方格與色相條選擇顏色",
+    confirm: "確定",
+    cancel: "取消",
+    dialog: "顏色選擇",
+    swatchTrigger: (hex) => `選擇顏色，當前 ${hex}`,
+  });
 
 export interface ColorPickerProps {
   /** 尺寸，与 {@link import("./Input.tsx").Input} 相同：xs、sm、md、lg（作用于触发器） */

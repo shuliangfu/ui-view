@@ -24,6 +24,11 @@ import { createLogger, Logger } from "@dreamer/logger";
 import type { Plugin } from "@dreamer/plugin";
 import type { ServiceContainer } from "@dreamer/service";
 import {
+  getUiViewPluginLocaleFromContainer,
+  pluginText,
+  type UiViewPluginLocale,
+} from "./src/plugin-locale.ts";
+import {
   createCommand,
   cwd,
   dirname,
@@ -2296,6 +2301,8 @@ export function uiViewTailwindPlugin(
     followPackages: followPackagesOpt,
   } = options;
   const followPrefixes = followPackagesOpt ?? [...DEFAULT_FOLLOW_PACKAGES];
+  /** onInit 开始时从容器 config.language 解析；resolvePackageRoot 抛错时使用 */
+  let pluginLocale: UiViewPluginLocale = "zh-CN";
 
   /**
    * 解析 @dreamer/ui-view 包根：本地 file → cwd 向上找仓库 → `node_modules/@jsr/dreamer__ui-view`（JSR 安装树）。
@@ -2340,7 +2347,14 @@ export function uiViewTailwindPlugin(
       return root;
     }
     throw new Error(
-      `[ui-view-tailwind] 无法解析 @dreamer/ui-view 包根（cwd=${root}）。请设置 packageRoot、使用 vendor/npm 安装树，或在 Deno 下使用 jsr: 依赖。import.meta.url=${import.meta.url}`,
+      `[ui-view-tailwind] ${
+        pluginText(
+          pluginLocale,
+          `无法解析 @dreamer/ui-view 包根（cwd=${root}）。请设置 packageRoot、使用 vendor/npm 安装树，或在 Deno 下使用 jsr: 依赖。`,
+          `無法解析 @dreamer/ui-view 套件根目錄（cwd=${root}）。請設定 packageRoot、使用 vendor/npm 安裝樹，或在 Deno 下使用 jsr: 依賴。`,
+          `Cannot resolve the @dreamer/ui-view package root (cwd=${root}). Set packageRoot, use a vendor/npm install tree, or use a jsr: dependency under Deno.`,
+        )
+      } import.meta.url=${import.meta.url}`,
     );
   };
 
@@ -2349,12 +2363,18 @@ export function uiViewTailwindPlugin(
     version: "0.1.0",
 
     async onInit(container: ServiceContainer): Promise<void> {
+      pluginLocale = getUiViewPluginLocaleFromContainer(container);
       const dreamer = tryGetDreamerLoggerFromContainer(container);
       const log = createUiViewTailwindPluginLog(container);
 
       if (!shouldWriteUiViewSourcesCss()) {
         log.debug(
-          "RUNTIME_ENV=start，跳过写入 ui-view-sources.css（生产启动只消费构建产物）",
+          pluginText(
+            pluginLocale,
+            "RUNTIME_ENV=start，跳过写入 ui-view-sources.css（生产启动只消费构建产物）",
+            "RUNTIME_ENV=start，跳過寫入 ui-view-sources.css（正式環境啟動只使用建置產物）",
+            "RUNTIME_ENV=start, skipping ui-view-sources.css write (production start only uses build output)",
+          ),
         );
         return;
       }
@@ -2375,7 +2395,11 @@ export function uiViewTailwindPlugin(
           ? Object.entries(ctx).map(([k, v]) => `${k}=${v}`).join("\n")
           : "";
         const text = `[ui-view-tailwind] ${phase}${
-          ctxLines ? `\n上下文:\n${ctxLines}` : ""
+          ctxLines
+            ? `\n${
+              pluginText(pluginLocale, "上下文:", "上下文:", "Context:")
+            }\n${ctxLines}`
+            : ""
         }\n${formatPluginError(e)}`;
         if (dreamer) {
           dreamer.error(text);
@@ -2386,7 +2410,12 @@ export function uiViewTailwindPlugin(
           legacy.error(text);
           return;
         }
-        console.error(text);
+        createLogger({
+          level: "debug",
+          format: "text",
+          tags: ["ui-view-tailwind"],
+          output: { console: true },
+        }).error(text);
       };
 
       const root = cwd();
@@ -2400,17 +2429,27 @@ export function uiViewTailwindPlugin(
             await collectTsTsx(scanDirAbs, scanDirAbs, files);
           } catch (e) {
             log.debug(
-              `扫描目录失败，已跳过该目录（不会抛错）。scanDir=${scanDirAbs}\n${
-                formatPluginError(e)
-              }`,
+              `${
+                pluginText(
+                  pluginLocale,
+                  "扫描目录失败，已跳过该目录（不会抛错）。",
+                  "掃描目錄失敗，已跳過該目錄（不會拋錯）。",
+                  "Failed to scan directory; skipped it (no error thrown).",
+                )
+              } scanDir=${scanDirAbs}\n${formatPluginError(e)}`,
             );
           }
         }
         if (files.length === 0) {
           log.debug(
-            `未发现可扫描的源码文件（目录为空或全部失败）。scanDirs=${
-              scanDirs.join(",")
-            }`,
+            `${
+              pluginText(
+                pluginLocale,
+                "未发现可扫描的源码文件（目录为空或全部失败）。",
+                "未發現可掃描的原始碼檔案（目錄為空或全部失敗）。",
+                "No source files to scan (directories are empty or all failed).",
+              )
+            } scanDirs=${scanDirs.join(",")}`,
           );
           return;
         }
@@ -2454,18 +2493,35 @@ export function uiViewTailwindPlugin(
           await absorbFile(filePath);
         }
         if (readFailCount > 0) {
-          log.debug(`解析导入时共有 ${readFailCount} 个文件读取失败（已忽略）`);
+          log.debug(
+            pluginText(
+              pluginLocale,
+              `解析导入时共有 ${readFailCount} 个文件读取失败（已忽略）`,
+              `解析匯入時共有 ${readFailCount} 個檔案讀取失敗（已忽略）`,
+              `${readFailCount} files could not be read while resolving imports (ignored)`,
+            ),
+          );
         }
         if (followedFiles.length > 0) {
           log.debug(
-            `已跟随扫描 ${followedSpecs.size} 个包说明符，解析到 ${followedFiles.length} 个源文件`,
+            pluginText(
+              pluginLocale,
+              `已跟随扫描 ${followedSpecs.size} 个包说明符，解析到 ${followedFiles.length} 个源文件`,
+              `已跟隨掃描 ${followedSpecs.size} 個套件說明符，解析到 ${followedFiles.length} 個原始檔`,
+              `Followed ${followedSpecs.size} package specifiers and resolved ${followedFiles.length} source files`,
+            ),
           );
         }
 
         const names = Array.from(usedNames).sort();
         if (names.length === 0 && followedFiles.length === 0) {
           log.debug(
-            `未发现从 @dreamer/ui-view 解析出的已映射组件名，跳过生成（请确认业务代码使用 import { X } from "@dreamer/ui-view/..." 且 X 在插件映射表中）`,
+            pluginText(
+              pluginLocale,
+              `未发现从 @dreamer/ui-view 解析出的已映射组件名，跳过生成（请确认业务代码使用 import { X } from "@dreamer/ui-view/..." 且 X 在插件映射表中）`,
+              `未發現從 @dreamer/ui-view 解析出的已對應元件名稱，跳過產生（請確認業務程式碼使用 import { X } from "@dreamer/ui-view/..." 且 X 在外掛對應表中）`,
+              `No mapped component names resolved from @dreamer/ui-view; skipping generation (make sure app code uses import { X } from "@dreamer/ui-view/..." and X is in the plugin map)`,
+            ),
           );
           return;
         }
@@ -2522,7 +2578,12 @@ export function uiViewTailwindPlugin(
         const uniqueSortedPaths = Array.from(uniquePathSet).sort();
         if (uniqueSortedPaths.length === 0) {
           log.debug(
-            "未解析到任何可扫描的 ui-view 源文件路径，跳过写入 ui-view-sources.css（请检查 deno.json、deno cache 与组件映射）",
+            pluginText(
+              pluginLocale,
+              "未解析到任何可扫描的 ui-view 源文件路径，跳过写入 ui-view-sources.css（请检查 deno.json、deno cache 与组件映射）",
+              "未解析到任何可掃描的 ui-view 原始檔路徑，跳過寫入 ui-view-sources.css（請檢查 deno.json、deno cache 與元件對應）",
+              "No scannable ui-view source file paths resolved; skipping ui-view-sources.css write (check deno.json, deno cache and the component map)",
+            ),
           );
           return;
         }
@@ -2543,20 +2604,37 @@ export function uiViewTailwindPlugin(
           prev = undefined;
         }
         if (prev === cssContent) {
-          log.debug("ui-view-sources.css 内容未变，跳过写入");
+          log.debug(
+            pluginText(
+              pluginLocale,
+              "ui-view-sources.css 内容未变，跳过写入",
+              "ui-view-sources.css 內容未變，跳過寫入",
+              "ui-view-sources.css unchanged, skipping write",
+            ),
+          );
         } else {
           await mkdir(sourcesCssDir, { recursive: true });
           await writeTextFile(outAbs, cssContent);
         }
       } catch (e) {
-        logInitFailure("onInit 失败", e, {
-          cwd: root,
-          scanDirs: normalizeTailwindScanPaths(scanPathOpt).join(","),
-          outputPath,
-          scanPath: JSON.stringify(scanPathOpt ?? "default:[src]"),
-          packageRootOption: optionPackageRoot ?? "(未传)",
-          importMetaUrl: import.meta.url,
-        });
+        logInitFailure(
+          pluginText(
+            pluginLocale,
+            "onInit 失败",
+            "onInit 失敗",
+            "onInit failed",
+          ),
+          e,
+          {
+            cwd: root,
+            scanDirs: normalizeTailwindScanPaths(scanPathOpt).join(","),
+            outputPath,
+            scanPath: JSON.stringify(scanPathOpt ?? "default:[src]"),
+            packageRootOption: optionPackageRoot ??
+              pluginText(pluginLocale, "(未传)", "(未傳)", "(not provided)"),
+            importMetaUrl: import.meta.url,
+          },
+        );
         throw e;
       }
     },

@@ -25,6 +25,7 @@ import {
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
 import { bindNativeFocusEvents } from "./native-focus-events.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /**
  * InputNumber 内置文案。
@@ -39,11 +40,20 @@ export interface InputNumberMessages {
 }
 
 /** 默认中文文案 */
-export const defaultInputNumberMessages: InputNumberMessages = {
-  decrease: "减少",
-  increase: "增加",
-  clear: "清除",
-};
+export const defaultInputNumberMessages: InputNumberMessages =
+  localizedDefaults(
+    {
+      decrease: "减少",
+      increase: "增加",
+      clear: "清除",
+    },
+    { decrease: "Decrease", increase: "Increase", clear: "Clear" },
+    {
+      decrease: "減少",
+      increase: "增加",
+      clear: "清除",
+    },
+  );
 
 export interface InputNumberProps {
   /** 尺寸 */

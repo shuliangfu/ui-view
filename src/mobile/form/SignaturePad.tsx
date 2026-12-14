@@ -15,6 +15,7 @@ import { resolveFormControlSize } from "../../shared/form/form-control-context.t
 import { FormItemControlIdContext } from "../../shared/form/form-item-control-id.ts";
 import { controlErrorBorder } from "../../shared/form/input-focus-ring.ts";
 import { isHtmlElement } from "../../shared/dom-guards.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 const signaturePadHeight: Record<SizeVariant, number> = {
   xs: 120,
@@ -67,10 +68,18 @@ export interface SignaturePadMessages {
   empty: string;
 }
 
-export const defaultSignaturePadMessages: SignaturePadMessages = {
-  clear: "清空",
-  empty: "请在此签名",
-};
+export const defaultSignaturePadMessages: SignaturePadMessages =
+  localizedDefaults(
+    {
+      clear: "清空",
+      empty: "请在此签名",
+    },
+    { clear: "Clear", empty: "Sign here" },
+    {
+      clear: "清空",
+      empty: "請在此簽名",
+    },
+  );
 
 export interface SignaturePadHandle {
   clear: () => void;

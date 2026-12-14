@@ -74,6 +74,13 @@ async function openOne(
   const yes = pop.getByRole("button", { name: ok, exact: true });
   const no = pop.getByRole("button", { name: "取消", exact: true });
   expect(await yes.getAttribute("data-variant")).toBe(variant);
+  expect(await pop.getByRole("button").count()).toBe(2);
+  // Portal + rAF 定位未完成时，Bun/mac 上偶发读到错位的 boundingBox；等脚钮水平对齐后再断言。
+  await eventually(async () => {
+    const yb = await yes.boundingBox();
+    const nb = await no.boundingBox();
+    return !!yb && !!nb && yb.x < nb.x && Math.abs(yb.y - nb.y) <= 1.5;
+  });
   expect((await boxOf(yes)).x).toBeLessThan((await boxOf(no)).x);
   near((await boxOf(yes)).y, (await boxOf(no)).y);
   await placed(button, pop, prefix);

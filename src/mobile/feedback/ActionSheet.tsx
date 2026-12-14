@@ -20,6 +20,7 @@ import {
 } from "../../shared/feedback/controlled-open.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
 import { Overlay } from "../../shared/feedback/Overlay.tsx";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface ActionSheetAction {
   /** 显示文案 */
@@ -68,11 +69,20 @@ export interface ActionSheetMessages {
 }
 
 /** 默认中文文案 */
-export const defaultActionSheetMessages: ActionSheetMessages = {
-  cancel: "取消",
-  dialog: "操作列表",
-  close: "关闭",
-};
+export const defaultActionSheetMessages: ActionSheetMessages =
+  localizedDefaults(
+    {
+      cancel: "取消",
+      dialog: "操作列表",
+      close: "关闭",
+    },
+    { cancel: "Cancel", dialog: "Action list", close: "Close" },
+    {
+      cancel: "取消",
+      dialog: "操作列表",
+      close: "關閉",
+    },
+  );
 
 const Z_INDEX = 300;
 

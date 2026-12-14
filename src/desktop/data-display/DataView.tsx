@@ -82,6 +82,11 @@ import {
   formatMessage,
   resolveDataPanelMessages,
 } from "./data-panel-messages.ts";
+import {
+  getUiViewLocale,
+  normalizeUiViewLocale,
+  uiViewText,
+} from "../../locale.ts";
 import { parseXlsx } from "./data-panel-xlsx.ts";
 import { resolveModalStartFullscreen } from "./data-panel-viewport.ts";
 import {
@@ -398,8 +403,12 @@ export function assertDataViewToolbarConfig(
       continue;
     }
     throw new Error(
-      `DataView toolbar custom key "${key}" requires action(); ` +
-        `got ${
+      uiViewText(
+        `DataView 工具栏自定义 key "${key}" 需要提供 action()；实际得到 $\${`,
+        `DataView 工具列自訂 key "${key}" 需要提供 action()；實際得到 $\${`,
+        `DataView toolbar custom key "${key}" requires action(); got $\${`,
+      ) +
+        `${
           val === null
             ? "null"
             : typeof val === "object"
@@ -455,11 +464,19 @@ export function DataView(props: DataViewProps): JSXRenderable {
   }
   const rowKey = props.rowKey ?? "id";
   const idOf = (r: Row): string => itemRowId(r, rowKey);
-  const locale = props.locale ?? "zh-CN";
+  const locale = props.locale === undefined
+    ? getUiViewLocale()
+    : (normalizeUiViewLocale(props.locale) ?? "zh-CN");
   const copyEmptyDefault = locale === "en-US"
     ? "No record to copy"
+    : locale === "zh-TW"
+    ? "暫無資料可複製"
     : "暂无数据可复制";
-  const updateTipDefault = locale === "en-US" ? "Update" : "更新";
+  const updateTipDefault = locale === "en-US"
+    ? "Update"
+    : locale === "zh-TW"
+    ? "更新"
+    : "更新";
   const baseMessages = resolveDataPanelMessages(locale, props.messages);
   const m: Messages = {
     ...baseMessages,
@@ -1025,7 +1042,11 @@ export function DataView(props: DataViewProps): JSXRenderable {
       return;
     }
     const doc = g.document;
-    if (!doc) throw new Error("no document");
+    if (!doc) {
+      throw new Error(
+        uiViewText("没有 document", "沒有 document", "no document"),
+      );
+    }
     const ta = doc.createElement("textarea");
     ta.value = text;
     ta.setAttribute("readonly", "");
@@ -1037,7 +1058,15 @@ export function DataView(props: DataViewProps): JSXRenderable {
       ? doc.execCommand("copy")
       : false;
     ta.remove();
-    if (!ok) throw new Error("execCommand copy failed");
+    if (!ok) {
+      throw new Error(
+        uiViewText(
+          "execCommand 复制失败",
+          "execCommand 複製失敗",
+          "execCommand copy failed",
+        ),
+      );
+    }
   }
 
   async function copyRecord(): Promise<void> {

@@ -24,6 +24,7 @@ import type {
 } from "./message-store.ts";
 import { messageList } from "./message-store.ts";
 import { getBrowserBodyPortalHost } from "./portal-host.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 按 placement 分组：top、center（结构参考 Toast） */
 const MESSAGE_PLACEMENTS: MessagePlacement[] = ["top", "center"];
@@ -71,9 +72,15 @@ export interface MessageMessages {
   liveRegion: string;
 }
 
-export const defaultMessageMessages: MessageMessages = {
-  liveRegion: "消息提示",
-};
+export const defaultMessageMessages: MessageMessages = localizedDefaults(
+  {
+    liveRegion: "消息提示",
+  },
+  { liveRegion: "Message" },
+  {
+    liveRegion: "訊息提示",
+  },
+);
 
 export interface MessageContainerProps {
   /** 多语言／自定义文案；正文仍由 message.success/error/… 的 content 传入 */

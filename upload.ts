@@ -18,6 +18,7 @@
  * @see {@link uiViewTailwindPlugin}
  */
 
+import { createLogger } from "@dreamer/logger";
 import type { Plugin } from "@dreamer/plugin";
 import type { ServiceContainer } from "@dreamer/service";
 import { createLocalCloudStorageAdapter } from "@dreamer/upload/adapters";
@@ -27,6 +28,19 @@ import {
   injectUiViewUploadBasePathHtml,
   setConfiguredUiViewUploadBasePath,
 } from "./src/shared/form/upload-base-path.ts";
+import {
+  detectUiViewPluginSystemLocale,
+  getUiViewPluginLocaleFromContainer,
+  pluginText,
+  type UiViewPluginLocale,
+} from "./src/plugin-locale.ts";
+
+const uiViewUploadLogger = createLogger({
+  level: "debug",
+  format: "text",
+  tags: ["ui-view-upload"],
+  output: { console: true },
+});
 
 /** 与 dweb UploadAppConfig／MultipartUploadHandler 对齐的松散鉴权上下文 */
 export type UiViewUploadAuthContext = {
@@ -373,6 +387,8 @@ export function wrapUploadCompletePipeline(
     basePath: string;
     image?: UiViewUploadImageOptions;
     afterComplete?: UiViewUploadAfterComplete;
+    /** 读取当前插件语言（容器 config.language）；未传时按系统语言 */
+    getLocale?: () => UiViewPluginLocale;
   },
 ): void {
   const orig = handler.handle.bind(handler);
@@ -523,7 +539,15 @@ export function wrapUploadCompletePipeline(
         };
         return jsonResponse(body, result.status);
       } catch (e) {
-        console.error("[ui-view-upload] dual image failed", e);
+        uiViewUploadLogger.error(
+          pluginText(
+            opts.getLocale?.() ?? detectUiViewPluginSystemLocale(),
+            "[ui-view-upload] 双档图片处理失败",
+            "[ui-view-upload] 雙檔圖片處理失敗",
+            "[ui-view-upload] dual image failed",
+          ),
+          e,
+        );
         // Fall through with original complete body (no dual)
       }
     }
@@ -564,9 +588,20 @@ export function uiViewUploadPlugin(
   options: UiViewUploadPluginOptions,
 ): UiViewUploadPlugin {
   const localDir = String(options.localDir ?? "").trim();
+  /**
+   * 插件语言：构造时尚无容器，先按系统语言；onStart / onRequest 时改为容器 config.language。
+   * localDir 缺失在创建时立刻抛错（尚无容器，按系统语言选文案）。
+   */
+  let uploadLocale: UiViewPluginLocale = detectUiViewPluginSystemLocale();
+  const getUploadLocale = (): UiViewPluginLocale => uploadLocale;
   if (!localDir) {
     throw new Error(
-      "[ui-view-upload] localDir is required (no implicit default upload directory)",
+      pluginText(
+        uploadLocale,
+        "[ui-view-upload] 必须提供 localDir（不会隐式使用默认上传目录）",
+        "[ui-view-upload] 必須提供 localDir（不會隱式使用預設上傳目錄）",
+        "[ui-view-upload] localDir is required (no implicit default upload directory)",
+      ),
     );
   }
   const basePath =
@@ -638,6 +673,7 @@ export function uiViewUploadPlugin(
       basePath,
       image: options.image,
       afterComplete: options.afterComplete,
+      getLocale: getUploadLocale,
     });
   }
 
@@ -651,12 +687,18 @@ export function uiViewUploadPlugin(
     storage,
 
     onStart(container: ServiceContainer): Promise<void> {
+      uploadLocale = getUiViewPluginLocaleFromContainer(container);
       // Additional mounts serve their own handler; do not wrap AppConfig.upload.
       if (standalone) return Promise.resolve();
       setConfiguredUiViewUploadBasePath(basePath);
       if (!container.has("uploadHandler")) {
-        console.warn(
-          "[ui-view-upload] uploadHandler missing; skip complete pipeline (set AppConfig.upload = plugin.uploadConfig)",
+        uiViewUploadLogger.warn(
+          pluginText(
+            uploadLocale,
+            "[ui-view-upload] 缺少 uploadHandler；跳过 complete 处理流程（请设置 AppConfig.upload = plugin.uploadConfig）",
+            "[ui-view-upload] 缺少 uploadHandler；跳過 complete 處理流程（請設定 AppConfig.upload = plugin.uploadConfig）",
+            "[ui-view-upload] uploadHandler missing; skip complete pipeline (set AppConfig.upload = plugin.uploadConfig)",
+          ),
         );
         return Promise.resolve();
       }
@@ -666,6 +708,7 @@ export function uiViewUploadPlugin(
         basePath,
         image: options.image,
         afterComplete: options.afterComplete,
+        getLocale: getUploadLocale,
       });
       return Promise.resolve();
     },
@@ -674,14 +717,20 @@ export function uiViewUploadPlugin(
      * GET `${basePath}/file?key=` — 鉴权后从 storage 读字节。
      * 顺序无关：complete（含 virusScan）→ dual 由 Handler／onStart 管；本钩子只做下载。
      */
-    async onRequest(ctx, _container) {
+    async onRequest(ctx, container) {
       const filePath = `${basePath}/file`;
       const isFileReq = (ctx.method === "GET" || ctx.method === "HEAD") &&
         ctx.path === filePath;
       if (serveFiles && isFileReq) {
+        if (container) {
+          uploadLocale = getUiViewPluginLocaleFromContainer(container);
+        }
         const key = (ctx.url.searchParams.get("key") ?? "").trim();
         if (!isSafeUiViewUploadObjectKey(key)) {
-          return new Response("Bad key", { status: 400 });
+          return new Response(
+            pluginText(uploadLocale, "无效的 key", "無效的 key", "Bad key"),
+            { status: 400 },
+          );
         }
         // pathPrefix 只约束新写入的键；有 authorizeFile 时由它决定可读范围（含历史子目录）。
         if (
@@ -689,7 +738,10 @@ export function uiViewUploadPlugin(
           pathPrefix &&
           !key.startsWith(`${pathPrefix}/`)
         ) {
-          return new Response("Bad key", { status: 400 });
+          return new Response(
+            pluginText(uploadLocale, "无效的 key", "無效的 key", "Bad key"),
+            { status: 400 },
+          );
         }
 
         let auth: UiViewUploadAuthContext | undefined;
@@ -698,14 +750,30 @@ export function uiViewUploadPlugin(
           if (a instanceof Response) return a;
           if (a == null) {
             return new Response(
-              JSON.stringify({ error: "Unauthorized", code: "UNAUTHORIZED" }),
+              JSON.stringify({
+                error: pluginText(
+                  uploadLocale,
+                  "未授权",
+                  "未授權",
+                  "Unauthorized",
+                ),
+                code: "UNAUTHORIZED",
+              }),
               { status: 401, headers: { "content-type": "application/json" } },
             );
           }
           auth = a;
         } else if (options.requireAuth !== false) {
           return new Response(
-            JSON.stringify({ error: "Unauthorized", code: "UNAUTHORIZED" }),
+            JSON.stringify({
+              error: pluginText(
+                uploadLocale,
+                "未授权",
+                "未授權",
+                "Unauthorized",
+              ),
+              code: "UNAUTHORIZED",
+            }),
             { status: 401, headers: { "content-type": "application/json" } },
           );
         }
@@ -714,14 +782,22 @@ export function uiViewUploadPlugin(
           const allowed = await options.authorizeFile(auth, key, ctx.request);
           if (allowed instanceof Response) return allowed;
           if (allowed === false) {
-            return new Response("Forbidden", { status: 403 });
+            return new Response(
+              pluginText(uploadLocale, "禁止访问", "禁止存取", "Forbidden"),
+              { status: 403 },
+            );
           }
         }
 
         try {
           if (storage.exists) {
             const ok = await storage.exists(key);
-            if (!ok) return new Response("Not found", { status: 404 });
+            if (!ok) {
+              return new Response(
+                pluginText(uploadLocale, "未找到", "找不到", "Not found"),
+                { status: 404 },
+              );
+            }
           }
           const mime = sniffMimeFromKey(key);
           const headers = {
@@ -735,7 +811,10 @@ export function uiViewUploadPlugin(
               try {
                 await storage.download(key);
               } catch {
-                return new Response("Not found", { status: 404 });
+                return new Response(
+                  pluginText(uploadLocale, "未找到", "找不到", "Not found"),
+                  { status: 404 },
+                );
               }
             }
             return new Response(null, { status: 200, headers });
@@ -743,8 +822,19 @@ export function uiViewUploadPlugin(
           const bytes = await storage.download(key);
           return new Response(new Uint8Array(bytes), { status: 200, headers });
         } catch (e) {
-          console.error("[ui-view-upload] file serve", e);
-          return new Response("Error", { status: 500 });
+          uiViewUploadLogger.error(
+            pluginText(
+              uploadLocale,
+              "[ui-view-upload] 文件下载失败",
+              "[ui-view-upload] 檔案下載失敗",
+              "[ui-view-upload] file serve",
+            ),
+            e,
+          );
+          return new Response(
+            pluginText(uploadLocale, "服务器错误", "伺服器錯誤", "Error"),
+            { status: 500 },
+          );
         }
       }
 

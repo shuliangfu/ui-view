@@ -20,6 +20,8 @@ import {
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
+import { localizedDefaults } from "../../locale.ts";
+import { uiViewText } from "../../locale.ts";
 
 export interface NumberKeyboardProps {
   /** 控件尺寸，与 Input 相同；也可由外层 Form 的 size 注入 */
@@ -49,11 +51,20 @@ export interface NumberKeyboardMessages {
   delete: string;
 }
 
-export const defaultNumberKeyboardMessages: NumberKeyboardMessages = {
-  confirm: "完成",
-  close: "关闭",
-  delete: "删除",
-};
+export const defaultNumberKeyboardMessages: NumberKeyboardMessages =
+  localizedDefaults(
+    {
+      confirm: "完成",
+      close: "关闭",
+      delete: "删除",
+    },
+    { confirm: "Done", close: "Close", delete: "Delete" },
+    {
+      confirm: "完成",
+      close: "關閉",
+      delete: "刪除",
+    },
+  );
 
 const KEYS = [
   "1",
@@ -130,7 +141,7 @@ export function NumberKeyboard(props: NumberKeyboardProps): JSXRenderable {
       <div
         class="fixed inset-0 z-300 flex flex-col justify-end pointer-events-auto"
         role="dialog"
-        aria-label="数字键盘"
+        aria-label={uiViewText("数字键盘", "數字鍵盤", "Number keyboard")}
       >
         <button
           type="button"

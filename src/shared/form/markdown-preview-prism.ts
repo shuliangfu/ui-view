@@ -8,6 +8,7 @@
 import { toast } from "../feedback/toast-store.ts";
 import { PRISM_TOKEN_CSS } from "../prism-token-styles.ts";
 import { highlightPrismCode, normalizePrismLang } from "../prism-languages.ts";
+import { uiViewText } from "../../locale.ts";
 
 /**
  * 预览内代码块外壳与复制按钮样式（挂 head，避免被 `innerHTML` 清空）。
@@ -191,7 +192,10 @@ export function wrapMarkdownPreviewCodeBlocks(host: HTMLElement): void {
     const shell = doc.createElement("div");
     shell.className = "md-preview-code-shell";
     shell.setAttribute("role", "group");
-    shell.setAttribute("aria-label", "代码块");
+    shell.setAttribute(
+      "aria-label",
+      uiViewText("代码块", "程式碼區塊", "Code block"),
+    );
 
     const parent = pre.parentNode;
     if (parent == null) return;
@@ -201,8 +205,11 @@ export function wrapMarkdownPreviewCodeBlocks(host: HTMLElement): void {
     const btn = doc.createElement("button");
     btn.type = "button";
     btn.className = "md-preview-code-copy-btn";
-    btn.setAttribute("aria-label", "复制代码");
-    btn.title = "复制代码";
+    btn.setAttribute(
+      "aria-label",
+      uiViewText("复制代码", "複製程式碼", "Copy code"),
+    );
+    btn.title = uiViewText("复制代码", "複製程式碼", "Copy code");
     btn.innerHTML = MD_PREVIEW_COPY_ICON_SVG;
 
     /**
@@ -219,12 +226,12 @@ export function wrapMarkdownPreviewCodeBlocks(host: HTMLElement): void {
       const payload = text.replace(/\n+$/, "");
       if (typeof globalThis.navigator?.clipboard?.writeText === "function") {
         globalThis.navigator.clipboard.writeText(payload).then(() => {
-          toast.success("复制成功", 2000);
+          toast.success(uiViewText("复制成功", "複製成功", "Copied"), 2000);
         }).catch(() => {
-          toast.error("复制失败", 2000);
+          toast.error(uiViewText("复制失败", "複製失敗", "Copy failed"), 2000);
         });
       } else {
-        toast.error("复制失败", 2000);
+        toast.error(uiViewText("复制失败", "複製失敗", "Copy failed"), 2000);
       }
     });
 

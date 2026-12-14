@@ -1,3 +1,4 @@
+import { uiViewText } from "../../locale.ts";
 /**
  * 日期/时间选择器的 `format` 解析与校验（与 Day.js 展示格式对齐）。
  *
@@ -218,9 +219,9 @@ export function pickerTimeSegmentSingleColumnHeaderLabel(
    * {@link TimePicker} / {@link DateTimePicker} 会传入 `messages` 中合并后的本地化文案。
    */
   labels: { hour: string; minute: string; second: string } = {
-    hour: "时",
-    minute: "分",
-    second: "秒",
+    hour: uiViewText("时", "時", "Hour"),
+    minute: uiViewText("分", "分", "Minute"),
+    second: uiViewText("秒", "秒", "Second"),
   },
 ): string {
   const t = extractTokens(pieces).filter((x) => TIME_TOKENS.has(x));

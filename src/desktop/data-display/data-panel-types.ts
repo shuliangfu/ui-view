@@ -10,6 +10,7 @@ import type {
 } from "./Descriptions.tsx";
 import type { PaginationProps } from "../navigation/Pagination.tsx";
 import type { ModalProps } from "../feedback/Modal.tsx";
+import { uiViewText } from "../../locale.ts";
 
 /**
  * 可写在 {@link ViewConfig.descriptions} 上的 Descriptions 参数。
@@ -1245,8 +1246,12 @@ export function assertToolbarConfig(
       continue;
     }
     throw new Error(
-      `DataPanel toolbar custom key "${key}" requires action(); ` +
-        `got ${
+      uiViewText(
+        `DataPanel toolbar 自定义 key "${key}" 需要提供 action()；实际得到 $\${`,
+        `DataPanel toolbar 自訂 key "${key}" 需要提供 action()；實際得到 $\${`,
+        `DataPanel toolbar custom key "${key}" requires action(); got $\${`,
+      ) +
+        `${
           val === null
             ? "null"
             : typeof val === "object"
@@ -1271,8 +1276,12 @@ export function assertBatchBarConfig(
       continue;
     }
     throw new Error(
-      `DataPanel batchBar custom key "${key}" requires action(); ` +
-        `got ${
+      uiViewText(
+        `DataPanel batchBar 自定义 key "${key}" 需要提供 action()；实际得到 $\${`,
+        `DataPanel batchBar 自訂 key "${key}" 需要提供 action()；實際得到 $\${`,
+        `DataPanel batchBar custom key "${key}" requires action(); got $\${`,
+      ) +
+        `${
           val === null
             ? "null"
             : typeof val === "object"
@@ -1300,8 +1309,12 @@ export function assertFooterActionsConfig<Ctx = unknown>(
       continue;
     }
     throw new Error(
-      `${label} custom key "${key}" requires action(); ` +
-        `got ${
+      uiViewText(
+        `${label} 自定义 key "${key}" 需要提供 action()；实际得到 $\${`,
+        `${label} 自訂 key "${key}" 需要提供 action()；實際得到 $\${`,
+        `${label} custom key "${key}" requires action(); got $\${`,
+      ) +
+        `${
           val === null
             ? "null"
             : typeof val === "object"
@@ -1327,8 +1340,12 @@ export function assertRowActionsConfig(
       continue;
     }
     throw new Error(
-      `DataPanel column.actions custom key "${key}" requires action(row) or href; ` +
-        `got ${
+      uiViewText(
+        `DataPanel column.actions 自定义 key "${key}" 需要提供 action(row) 或 href；实际得到 $\${`,
+        `DataPanel column.actions 自訂 key "${key}" 需要提供 action(row) 或 href；實際得到 $\${`,
+        `DataPanel column.actions custom key "${key}" requires action(row) or href; got $\${`,
+      ) +
+        `${
           val === null
             ? "null"
             : typeof val === "object"
@@ -1356,7 +1373,7 @@ export type ExportFormat = "xlsx" | "csv" | "json" | "xml" | "html";
 export type ImportFormat = "xlsx" | "csv" | "json" | "xml";
 
 /** 界面语言 */
-export type Locale = "zh-CN" | "en-US";
+export type Locale = "zh-CN" | "zh-TW" | "en-US";
 
 /** 可本地化文案；`{x}` 为占位符 */
 export interface Messages {

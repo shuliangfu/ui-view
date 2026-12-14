@@ -622,6 +622,7 @@ import {
   TOOLBAR_BAR_CLS,
   writeDataPanelPrefs,
 } from "./data-panel-chrome.tsx";
+import { uiViewText } from "../../locale.ts";
 
 /** 选择列勾选：官方 Checkbox 底纹 + 更明显的禁用灰底（深浅色） */
 const SELECT_CB_CLS = `dp-select-cb h-4 w-4 ${checkboxInputSurface}`;
@@ -1736,7 +1737,11 @@ export function DataPanel(props: PanelProps): JSXRenderable {
       return;
     }
     const doc = g.document;
-    if (!doc) throw new Error("no document");
+    if (!doc) {
+      throw new Error(
+        uiViewText("没有 document", "沒有 document", "no document"),
+      );
+    }
     const ta = doc.createElement("textarea");
     ta.value = text;
     ta.setAttribute("readonly", "");
@@ -1748,7 +1753,15 @@ export function DataPanel(props: PanelProps): JSXRenderable {
       ? doc.execCommand("copy")
       : false;
     ta.remove();
-    if (!ok) throw new Error("execCommand copy failed");
+    if (!ok) {
+      throw new Error(
+        uiViewText(
+          "execCommand 复制失败",
+          "execCommand 複製失敗",
+          "execCommand copy failed",
+        ),
+      );
+    }
   }
   async function copySelected(): Promise<void> {
     const ids = selected.value;
@@ -2204,7 +2217,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
           actionTipText("import", title, label, m.import),
           <Dropdown
             overlay={importMenu}
-            placement="bottomRight"
+            placement="auto"
             trigger="click"
           >
             <Button
@@ -2224,7 +2237,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
           actionTipText("export", title, label, m.export),
           <Dropdown
             overlay={exportMenu}
-            placement="bottomRight"
+            placement="auto"
             trigger="click"
           >
             <Button
@@ -2273,7 +2286,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
                 densityOpen.value = o;
               }}
               overlay={densityMenu}
-              placement="bottomRight"
+              placement="auto"
               trigger="click"
               closeOnOverlayClick
             >

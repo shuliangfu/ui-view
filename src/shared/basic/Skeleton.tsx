@@ -4,15 +4,22 @@
 import type { SizeVariant } from "../../shared/types.ts";
 import type { JSXRenderable } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface SkeletonMessages {
   /** role=status 的 aria-label */
   loading: string;
 }
 
-export const defaultSkeletonMessages: SkeletonMessages = {
-  loading: "Loading",
-};
+export const defaultSkeletonMessages: SkeletonMessages = localizedDefaults(
+  {
+    loading: "Loading",
+  },
+  { loading: "Loading" },
+  {
+    loading: "Loading",
+  },
+);
 
 export type SkeletonVariant =
   | "text"

@@ -31,6 +31,7 @@ import {
   type PopSize,
   resolveAutoPopPlacement,
 } from "./popFixedStyle.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 含 `auto`：优选上方并在贴边时翻转；写死方位不翻转 */
 export type TooltipPlacement = AutoPopPlacement;
@@ -43,7 +44,11 @@ export interface TooltipMessages {
   _reserved?: string;
 }
 
-export const defaultTooltipMessages: TooltipMessages = {};
+export const defaultTooltipMessages: TooltipMessages = localizedDefaults(
+  {},
+  {},
+  {},
+);
 
 export interface TooltipProps {
   /** 提示文案或节点 */

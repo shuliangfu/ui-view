@@ -19,6 +19,7 @@ import {
 } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import { MobilePortalHostContext } from "../MobilePortalHostScope.tsx";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface DropdownMenuOption {
   value: string;
@@ -37,9 +38,16 @@ export interface DropdownMenuMessages {
   close: string;
 }
 
-export const defaultDropdownMenuMessages: DropdownMenuMessages = {
-  close: "关闭",
-};
+export const defaultDropdownMenuMessages: DropdownMenuMessages =
+  localizedDefaults(
+    {
+      close: "关闭",
+    },
+    { close: "Close" },
+    {
+      close: "關閉",
+    },
+  );
 
 export interface DropdownMenuProps {
   items: DropdownMenuItem[];

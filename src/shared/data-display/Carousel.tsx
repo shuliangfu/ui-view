@@ -65,6 +65,7 @@ import {
   carouselStackedSlideLayoutStyle,
   carouselStackedSlideStyle,
 } from "./carousel-effects.ts";
+import { uiViewText } from "../../locale.ts";
 
 export type {
   CarouselConcreteTransitionEffect,
@@ -1472,7 +1473,11 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                         return slideStyleSlideModeFor(readEffectResolved());
                       }}
                       role="img"
-                      aria-label={`第 ${logical + 1} 张`}
+                      aria-label={uiViewText(
+                        `第 ${logical + 1} 张`,
+                        `第 ${logical + 1} 張`,
+                        `Slide ${logical + 1}`,
+                      )}
                     >
                       <div
                         class="w-full h-full min-w-0 min-h-0 flex-1"
@@ -1564,7 +1569,11 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                     return slideStyleSlideModeFor(readEffectResolved());
                   }}
                   role="img"
-                  aria-label={`第 ${i + 1} 张`}
+                  aria-label={uiViewText(
+                    `第 ${i + 1} 张`,
+                    `第 ${i + 1} 張`,
+                    `Slide ${i + 1}`,
+                  )}
                 >
                   <div
                     class="w-full h-full min-w-0 min-h-0 flex-1"
@@ -1808,7 +1817,11 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                     ? slideStackedStyleStatic(logical, cur0, u0, false)
                     : slideStaticStripStyle}
                   role="img"
-                  aria-label={`第 ${logical + 1} 张`}
+                  aria-label={uiViewText(
+                    `第 ${logical + 1} 张`,
+                    `第 ${logical + 1} 張`,
+                    `Slide ${logical + 1}`,
+                  )}
                 >
                   <div
                     class="w-full h-full min-w-0 min-h-0 flex-1"
@@ -1870,7 +1883,11 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                   ? slideStackedStyleStatic(i, cur0, u0, false)
                   : slideStyleSlideModeFor(effectForStatic)}
                 role="img"
-                aria-label={`第 ${i + 1} 张`}
+                aria-label={uiViewText(
+                  `第 ${i + 1} 张`,
+                  `第 ${i + 1} 張`,
+                  `Slide ${i + 1}`,
+                )}
               >
                 <div
                   class="w-full h-full min-w-0 min-h-0 flex-1"
@@ -2046,7 +2063,11 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                 resetAutoplay();
                 goToIndex(i);
               }}
-              aria-label={`第 ${i + 1} 张`}
+              aria-label={uiViewText(
+                `第 ${i + 1} 张`,
+                `第 ${i + 1} 張`,
+                `Slide ${i + 1}`,
+              )}
               aria-current={() => {
                 const effD = carouselResolveRenderEffect(
                   props,
@@ -2095,7 +2116,11 @@ export function Carousel(props: CarouselProps): JSXRenderable {
               resetAutoplay();
               goToIndex(i);
             }}
-            aria-label={`第 ${i + 1} 张`}
+            aria-label={uiViewText(
+              `第 ${i + 1} 张`,
+              `第 ${i + 1} 張`,
+              `Slide ${i + 1}`,
+            )}
             aria-current={i === cur0 ? "true" : undefined}
           />
         ))}

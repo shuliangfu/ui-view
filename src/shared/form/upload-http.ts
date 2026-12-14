@@ -8,6 +8,7 @@ import {
   runChunkedUpload,
 } from "./chunked-upload.ts";
 import { DEFAULT_UI_VIEW_UPLOAD_BASE_PATH } from "./upload-base-path.ts";
+import { uiViewText } from "../../locale.ts";
 
 export {
   DEFAULT_UI_VIEW_UPLOAD_BASE_PATH,
@@ -63,11 +64,23 @@ export async function defaultGetUploadResultUrl(
       const u = (data as Record<string, unknown>).url;
       if (typeof u === "string" && u.length > 0) return u;
     }
-    throw new Error("Upload response JSON missing url");
+    throw new Error(
+      uiViewText(
+        "上传响应 JSON 缺少 url",
+        "上傳回應 JSON 缺少 url",
+        "Upload response JSON missing url",
+      ),
+    );
   }
   const t = (await res.text()).trim();
   if (t.length > 0) return t;
-  throw new Error("Upload response body empty");
+  throw new Error(
+    uiViewText(
+      "上传响应正文为空",
+      "上傳回應內容為空",
+      "Upload response body empty",
+    ),
+  );
 }
 
 /**
@@ -189,10 +202,22 @@ export async function uploadFilePhasedChunks(
     key?: string;
   };
   if (typeof initJson.uploadId !== "string" || !initJson.uploadId) {
-    throw new Error("init response missing uploadId");
+    throw new Error(
+      uiViewText(
+        "init 响应缺少 uploadId",
+        "init 回應缺少 uploadId",
+        "init response missing uploadId",
+      ),
+    );
   }
   if (typeof initJson.key !== "string" || !initJson.key) {
-    throw new Error("init response missing key");
+    throw new Error(
+      uiViewText(
+        "init 响应缺少 key",
+        "init 回應缺少 key",
+        "init response missing key",
+      ),
+    );
   }
   const uploadId = initJson.uploadId;
   const objectKey = initJson.key;
@@ -221,14 +246,26 @@ export async function uploadFilePhasedChunks(
       });
       const ct = r.headers.get("content-type") ?? "";
       if (!ct.includes("application/json")) {
-        throw new Error("chunk response must be application/json");
+        throw new Error(
+          uiViewText(
+            "chunk 响应必须是 application/json",
+            "chunk 回應必須是 application/json",
+            "chunk response must be application/json",
+          ),
+        );
       }
       const chunkJson = (await r.json()) as { index?: number; etag?: string };
       if (
         typeof chunkJson.index !== "number" ||
         typeof chunkJson.etag !== "string"
       ) {
-        throw new Error("chunk response missing index or etag");
+        throw new Error(
+          uiViewText(
+            "chunk 响应缺少 index 或 etag",
+            "chunk 回應缺少 index 或 etag",
+            "chunk response missing index or etag",
+          ),
+        );
       }
       partRecords.push({ index: chunkJson.index, etag: chunkJson.etag });
     },
@@ -335,10 +372,22 @@ export async function uploadFileViaUiViewBase(
     key?: string;
   };
   if (typeof initJson.uploadId !== "string" || !initJson.uploadId) {
-    throw new Error("init response missing uploadId");
+    throw new Error(
+      uiViewText(
+        "init 响应缺少 uploadId",
+        "init 回應缺少 uploadId",
+        "init response missing uploadId",
+      ),
+    );
   }
   if (typeof initJson.key !== "string" || !initJson.key) {
-    throw new Error("init response missing key");
+    throw new Error(
+      uiViewText(
+        "init 响应缺少 key",
+        "init 回應缺少 key",
+        "init response missing key",
+      ),
+    );
   }
   const uploadId = initJson.uploadId;
   const objectKey = initJson.key;
@@ -365,14 +414,26 @@ export async function uploadFileViaUiViewBase(
       });
       const ct = r.headers.get("content-type") ?? "";
       if (!ct.includes("application/json")) {
-        throw new Error("chunk response must be application/json");
+        throw new Error(
+          uiViewText(
+            "chunk 响应必须是 application/json",
+            "chunk 回應必須是 application/json",
+            "chunk response must be application/json",
+          ),
+        );
       }
       const chunkJson = (await r.json()) as { index?: number; etag?: string };
       if (
         typeof chunkJson.index !== "number" ||
         typeof chunkJson.etag !== "string"
       ) {
-        throw new Error("chunk response missing index or etag");
+        throw new Error(
+          uiViewText(
+            "chunk 响应缺少 index 或 etag",
+            "chunk 回應缺少 index 或 etag",
+            "chunk response missing index or etag",
+          ),
+        );
       }
       partRecords.push({ index: chunkJson.index, etag: chunkJson.etag });
     },

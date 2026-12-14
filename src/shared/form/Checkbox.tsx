@@ -13,6 +13,7 @@ import {
 import { controlBlueFocusRing } from "./input-focus-ring.ts";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import type { SizeVariant } from "../types.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface CheckboxMessages {
   /**
@@ -22,7 +23,11 @@ export interface CheckboxMessages {
   _reserved?: string;
 }
 
-export const defaultCheckboxMessages: CheckboxMessages = {};
+export const defaultCheckboxMessages: CheckboxMessages = localizedDefaults(
+  {},
+  {},
+  {},
+);
 
 export interface CheckboxProps {
   /** 尺寸，与 {@link import("./Input.tsx").Input} 相同：xs、sm、md、lg */

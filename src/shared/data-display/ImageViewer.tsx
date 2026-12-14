@@ -40,6 +40,8 @@ import { IconZoomIn } from "../basic/icons/ZoomIn.tsx";
 import { IconZoomOut } from "../basic/icons/ZoomOut.tsx";
 import { getBrowserBodyPortalHost } from "../feedback/portal-host.ts";
 import { isHtmlElement } from "../dom-guards.ts";
+import { localizedDefaults } from "../../locale.ts";
+import { uiViewText } from "../../locale.ts";
 
 /** `open` 合法形态：布尔快照、`Signal<boolean>`、或返回 boolean 的零参 getter */
 export type ImageViewerOpenInput =
@@ -310,18 +312,41 @@ export interface ImageViewerMessages {
 }
 
 /** 默认中文文案 */
-export const defaultImageViewerMessages: ImageViewerMessages = {
-  dialog: "图片查看",
-  close: "关闭",
-  prev: "上一张",
-  next: "下一张",
-  zoomIn: "放大",
-  zoomOut: "缩小",
-  rotateCcw: "逆时针旋转",
-  rotateCw: "顺时针旋转",
-  resetAriaLabel: "重置缩放与旋转",
-  reset: "重置",
-};
+export const defaultImageViewerMessages: ImageViewerMessages =
+  localizedDefaults({
+    dialog: "图片查看",
+    close: "关闭",
+    prev: "上一张",
+    next: "下一张",
+    zoomIn: "放大",
+    zoomOut: "缩小",
+    rotateCcw: "逆时针旋转",
+    rotateCw: "顺时针旋转",
+    resetAriaLabel: "重置缩放与旋转",
+    reset: "重置",
+  }, {
+    dialog: "Image viewer",
+    close: "Close",
+    prev: "Previous image",
+    next: "Next image",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    rotateCcw: "Rotate counterclockwise",
+    rotateCw: "Rotate clockwise",
+    resetAriaLabel: "Reset zoom and rotation",
+    reset: "Reset",
+  }, {
+    dialog: "圖片檢視",
+    close: "關閉",
+    prev: "上一張",
+    next: "下一張",
+    zoomIn: "放大",
+    zoomOut: "縮小",
+    rotateCcw: "逆時針旋轉",
+    rotateCw: "順時針旋轉",
+    resetAriaLabel: "重置縮放與旋轉",
+    reset: "重置",
+  });
 
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 4;
@@ -723,7 +748,11 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
             type="button"
             key={`${src}-${i}`}
             data-idx={String(i)}
-            aria-label={`第 ${i + 1} 张`}
+            aria-label={uiViewText(
+              `第 ${i + 1} 张`,
+              `第 ${i + 1} 張`,
+              `Image ${i + 1}`,
+            )}
             class="shrink-0 w-12 h-12 rounded overflow-hidden border-2 border-transparent opacity-60 pointer-events-auto"
             onClick={() => setDisplayIndex(i)}
           >

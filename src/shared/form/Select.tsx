@@ -38,6 +38,9 @@ import { FormItemControlIdContext } from "./form-item-control-id.ts";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import type { SizeVariant } from "../types.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
+import { uiViewClientLogger } from "../../client-logger.ts";
+import { uiViewText } from "../../locale.ts";
 
 /** 保留类型别名以便兼容导出；仅支持自绘下拉 */
 export type SelectAppearance = "dropdown";
@@ -65,13 +68,25 @@ export interface SelectMessages {
 }
 
 /** 默认中文文案 */
-export const defaultSelectMessages: SelectMessages = {
+export const defaultSelectMessages: SelectMessages = localizedDefaults({
   triggerFallback: "选择",
   clear: "清除",
   searchPlaceholder: "搜索",
   noMatch: "无匹配选项",
   loading: "加载中…",
-};
+}, {
+  triggerFallback: "Select",
+  clear: "Clear",
+  searchPlaceholder: "Search",
+  noMatch: "No matching options",
+  loading: "Loading…",
+}, {
+  triggerFallback: "選擇",
+  clear: "清除",
+  searchPlaceholder: "搜尋",
+  noMatch: "無匹配選項",
+  loading: "載入中…",
+});
 
 export interface SelectProps {
   size?: SizeVariant;
@@ -170,8 +185,12 @@ function SelectDropdownBranch(props: SelectProps) {
     children != null && children !== false && children !== true &&
     children !== "" && (options == null || options.length === 0)
   ) {
-    console.warn(
-      "[@dreamer/ui-view Select] 已移除原生 <select>；请传入 options，勿仅使用 children。",
+    uiViewClientLogger.warn(
+      uiViewText(
+        "[@dreamer/ui-view Select] 已移除原生 <select>；请传入 options，勿仅使用 children。",
+        "[@dreamer/ui-view Select] 已移除原生 <select>；請傳入 options，勿僅使用 children。",
+        "[@dreamer/ui-view Select] Native <select> is no longer supported; pass options instead of using only children.",
+      ),
     );
   }
 

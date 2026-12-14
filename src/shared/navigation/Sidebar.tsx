@@ -19,6 +19,7 @@ import { Drawer } from "../feedback/Drawer.tsx";
 import { Link } from "../basic/Link.tsx";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
 import { IconChevronRight } from "../basic/icons/ChevronRight.tsx";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 二级子项：path、label、desc（展示为 "label — desc"），可选 icon */
 export interface SidebarSubItem {
@@ -88,10 +89,17 @@ export interface SidebarMessages {
 }
 
 /** 默认中文文案 */
-export const defaultSidebarMessages: SidebarMessages = {
-  navAriaLabel: "侧栏导航",
-  drawerTitleFallback: "导航",
-};
+export const defaultSidebarMessages: SidebarMessages = localizedDefaults(
+  {
+    navAriaLabel: "侧栏导航",
+    drawerTitleFallback: "导航",
+  },
+  { navAriaLabel: "Sidebar navigation", drawerTitleFallback: "Navigation" },
+  {
+    navAriaLabel: "側欄導航",
+    drawerTitleFallback: "導航",
+  },
+);
 
 const defaultGetCurrentPath = (): string => {
   const loc = typeof globalThis.location !== "undefined"

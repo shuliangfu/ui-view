@@ -5,6 +5,7 @@
 
 import { twMerge } from "tailwind-merge";
 import type { JSXRenderable } from "@dreamer/view";
+import { localizedDefaults } from "../../locale.ts";
 
 /**
  * Empty 内置文案（仅这些是组件本身渲染的字符串），可被 {@link EmptyProps.messages} 覆盖以适配多语言。
@@ -17,10 +18,17 @@ export interface EmptyMessages {
 }
 
 /** 默认中文文案 */
-export const defaultEmptyMessages: EmptyMessages = {
-  description: "暂无数据",
-  ariaLabel: "空状态",
-};
+export const defaultEmptyMessages: EmptyMessages = localizedDefaults(
+  {
+    description: "暂无数据",
+    ariaLabel: "空状态",
+  },
+  { description: "No data", ariaLabel: "Empty state" },
+  {
+    description: "暫無資料",
+    ariaLabel: "空狀態",
+  },
+);
 
 export interface EmptyProps {
   /**

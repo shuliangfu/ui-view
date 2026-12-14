@@ -15,6 +15,7 @@ import { twMerge } from "tailwind-merge";
 import type { ToastItem, ToastType } from "./toast-store.ts";
 import { toastList } from "./toast-store.ts";
 import { getBrowserBodyPortalHost } from "./portal-host.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 按 placement 分组：上、下、居中 */
 const PLACEMENTS = ["top", "bottom", "center"] as const;
@@ -53,9 +54,15 @@ export interface ToastMessages {
   liveRegion: string;
 }
 
-export const defaultToastMessages: ToastMessages = {
-  liveRegion: "轻提示",
-};
+export const defaultToastMessages: ToastMessages = localizedDefaults(
+  {
+    liveRegion: "轻提示",
+  },
+  { liveRegion: "Toast" },
+  {
+    liveRegion: "輕提示",
+  },
+);
 
 export interface ToastContainerProps {
   /** 多语言／自定义文案；正文仍由 toast.success/error/… 的 content 传入 */

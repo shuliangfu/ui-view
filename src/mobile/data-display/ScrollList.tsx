@@ -37,6 +37,8 @@ import {
   PullRefresh,
   type PullRefreshProps,
 } from "../feedback/PullRefresh.tsx";
+import { localizedDefaults } from "../../locale.ts";
+import { uiViewText } from "../../locale.ts";
 
 /** 从 {@link ListProps} 透传的列表展示相关字段 */
 export type ScrollListListProps = Pick<
@@ -104,9 +106,15 @@ export interface ScrollListMessages {
 }
 
 /** 默认中文文案 */
-export const defaultScrollListMessages: ScrollListMessages = {
-  noMore: "没有更多了",
-};
+export const defaultScrollListMessages: ScrollListMessages = localizedDefaults(
+  {
+    noMore: "没有更多了",
+  },
+  { noMore: "No more data" },
+  {
+    noMore: "沒有更多了",
+  },
+);
 
 /**
  * 当前运行时是否具备 `IntersectionObserver`（Hybrid/SSR 的 Deno 侧通常没有）。
@@ -401,7 +409,11 @@ function scheduleAnimationFrame(cb: () => void): void {
 export function ScrollList(props: ScrollListProps): JSXRenderable {
   const scrollListOwner = getOwner();
   if (scrollListOwner == null) {
-    throw new Error("[ScrollList] 须在 View Owner 下使用（getOwner() 为空）");
+    throw new Error(uiViewText(
+      "[ScrollList] 须在 View Owner 下使用（getOwner() 为空）",
+      "[ScrollList] 須在 View Owner 下使用（getOwner() 為空）",
+      "[ScrollList] must be used under a View Owner (getOwner() is empty)",
+    ));
   }
 
   /** 合并默认中文文案与外部传入 messages（noMoreText 优先） */
@@ -871,7 +883,7 @@ export function ScrollList(props: ScrollListProps): JSXRenderable {
       <div class="flex flex-col gap-2">
         {loadingMore() && (
           <div class="text-center text-sm text-slate-500 dark:text-slate-400 py-2">
-            加载中…
+            {uiViewText("加载中…", "載入中…", "Loading…")}
           </div>
         )}
         {!hasMoreLive() && (

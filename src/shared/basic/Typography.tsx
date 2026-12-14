@@ -4,6 +4,7 @@
 import { createSignal, type JSXRenderable } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import { IconCopy } from "./icons/Copy.tsx";
+import { localizedDefaults } from "../../locale.ts";
 
 export type TypographyType = "secondary" | "success" | "warning" | "danger";
 
@@ -21,10 +22,17 @@ export interface TypographyMessages {
   copied: string;
 }
 
-export const defaultTypographyMessages: TypographyMessages = {
-  copy: "复制",
-  copied: "已复制",
-};
+export const defaultTypographyMessages: TypographyMessages = localizedDefaults(
+  {
+    copy: "复制",
+    copied: "已复制",
+  },
+  { copy: "Copy", copied: "Copied" },
+  {
+    copy: "複製",
+    copied: "已複製",
+  },
+);
 
 interface TypographyExtras {
   type?: TypographyType;

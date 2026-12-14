@@ -9,6 +9,7 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../feedback/controlled-open.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export type FloatButtonShape = "circle" | "square";
 export type FloatButtonPlacement =
@@ -33,9 +34,16 @@ export interface FloatButtonMessages {
   label: string;
 }
 
-export const defaultFloatButtonMessages: FloatButtonMessages = {
-  label: "悬浮按钮",
-};
+export const defaultFloatButtonMessages: FloatButtonMessages =
+  localizedDefaults(
+    {
+      label: "悬浮按钮",
+    },
+    { label: "Float button" },
+    {
+      label: "懸浮按鈕",
+    },
+  );
 
 export interface FloatButtonProps {
   /** 主按钮内容 */

@@ -19,6 +19,7 @@ import { IconAlertCircle } from "../basic/icons/AlertCircle.tsx";
 import { IconCheckCircle } from "../basic/icons/CheckCircle.tsx";
 import { IconInfo } from "../basic/icons/Info.tsx";
 import { IconXCircle } from "../basic/icons/XCircle.tsx";
+import { localizedDefaults } from "../../locale.ts";
 /** Alert 语义类型，与 Toast/Notification 一致 */
 export type AlertType = "success" | "info" | "warning" | "error";
 
@@ -70,9 +71,15 @@ export interface AlertMessages {
 }
 
 /** 默认中文文案 */
-export const defaultAlertMessages: AlertMessages = {
-  close: "关闭",
-};
+export const defaultAlertMessages: AlertMessages = localizedDefaults(
+  {
+    close: "关闭",
+  },
+  { close: "Close" },
+  {
+    close: "關閉",
+  },
+);
 
 const typeIconMap = {
   success: IconCheckCircle,

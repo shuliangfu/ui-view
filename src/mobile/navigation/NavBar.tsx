@@ -7,6 +7,7 @@ import { twMerge } from "tailwind-merge";
 import type { JSXRenderable } from "@dreamer/view";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
 import { IconChevronLeft } from "../../shared/basic/icons/ChevronLeft.tsx";
+import { localizedDefaults } from "../../locale.ts";
 
 /** NavBar 组件 props */
 export interface NavBarProps {
@@ -53,9 +54,15 @@ export interface NavBarMessages {
 }
 
 /** 默认中文文案 */
-export const defaultNavBarMessages: NavBarMessages = {
-  back: "返回",
-};
+export const defaultNavBarMessages: NavBarMessages = localizedDefaults(
+  {
+    back: "返回",
+  },
+  { back: "Back" },
+  {
+    back: "返回",
+  },
+);
 
 export function NavBar(props: NavBarProps): JSXRenderable {
   const {

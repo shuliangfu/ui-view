@@ -16,6 +16,7 @@ import {
 } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import { type PopSize, resolvePointFixedPosition } from "./popFixedStyle.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 高于文档站 sticky 顶栏／main `z-10`、与 Dropdown 浮层同级 */
 const CONTEXT_MENU_Z_INDEX = "99999";
@@ -36,9 +37,16 @@ export interface ContextMenuMessages {
   menu: string;
 }
 
-export const defaultContextMenuMessages: ContextMenuMessages = {
-  menu: "上下文菜单",
-};
+export const defaultContextMenuMessages: ContextMenuMessages =
+  localizedDefaults(
+    {
+      menu: "上下文菜单",
+    },
+    { menu: "Context menu" },
+    {
+      menu: "上下文選單",
+    },
+  );
 
 export interface ContextMenuProps {
   /** 菜单项 */

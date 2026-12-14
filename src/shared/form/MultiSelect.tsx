@@ -44,6 +44,7 @@ import {
 } from "../select-all-hotkey.ts";
 import type { SizeVariant } from "../types.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 与 Select 共用 Esc 关闭注册键，需配合文档站 initDropdownEsc */
 const DROPDOWN_ESC_KEY = "__lastDropdownClose" as const;
@@ -82,17 +83,38 @@ export interface MultiSelectMessages {
 }
 
 /** 默认中文文案 */
-export const defaultMultiSelectMessages: MultiSelectMessages = {
-  placeholder: "请选择",
-  selectAll: "全选",
-  clear: "清空",
-  done: "完成",
-  selectedSummary: (summary) => `已选：${summary}`,
-  listbox: "多选列表",
-  searchPlaceholder: "搜索",
-  noMatch: "无匹配选项",
-  loading: "加载中…",
-};
+export const defaultMultiSelectMessages: MultiSelectMessages =
+  localizedDefaults({
+    placeholder: "请选择",
+    selectAll: "全选",
+    clear: "清空",
+    done: "完成",
+    selectedSummary: (summary) => `已选：${summary}`,
+    listbox: "多选列表",
+    searchPlaceholder: "搜索",
+    noMatch: "无匹配选项",
+    loading: "加载中…",
+  }, {
+    placeholder: "Please select",
+    selectAll: "Select all",
+    clear: "Clear",
+    done: "Done",
+    selectedSummary: (summary) => `Selected: ${summary}`,
+    listbox: "Multi-select list",
+    searchPlaceholder: "Search",
+    noMatch: "No matching options",
+    loading: "Loading…",
+  }, {
+    placeholder: "請選擇",
+    selectAll: "全選",
+    clear: "清空",
+    done: "完成",
+    selectedSummary: (summary) => `已選：${summary}`,
+    listbox: "多選列表",
+    searchPlaceholder: "搜尋",
+    noMatch: "無匹配選項",
+    loading: "載入中…",
+  });
 
 export interface MultiSelectProps {
   options: MultiSelectOption[];

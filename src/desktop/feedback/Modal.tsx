@@ -68,6 +68,8 @@ import { IconClose } from "../../shared/basic/icons/Close.tsx";
 import { IconExitFullscreen } from "../../shared/basic/icons/ExitFullscreen.tsx";
 import { IconMaximize2 } from "../../shared/basic/icons/Maximize2.tsx";
 import { isDangerousUrl, sanitizeUrl } from "../../shared/sanitize-url.ts";
+import { localizedDefaults } from "../../locale.ts";
+import { uiViewText } from "../../locale.ts";
 
 /** `open` 合法形态：布尔快照、`createSignal` 容器，或返回 boolean 的零参 getter（嵌套 state 用 getter）。 */
 export type ModalOpenInput = ControlledOpenInput;
@@ -165,12 +167,22 @@ export interface ModalMessages {
 }
 
 /** 默认中文文案 */
-export const defaultModalMessages: ModalMessages = {
+export const defaultModalMessages: ModalMessages = localizedDefaults({
   close: "关闭",
   enterFullscreen: "全屏",
   exitFullscreen: "退出全屏",
   mask: "遮罩",
-};
+}, {
+  close: "Close",
+  enterFullscreen: "Fullscreen",
+  exitFullscreen: "Exit fullscreen",
+  mask: "Mask",
+}, {
+  close: "關閉",
+  enterFullscreen: "全螢幕",
+  exitFullscreen: "退出全螢幕",
+  mask: "遮罩",
+});
 
 export interface ModalProps {
   /**
@@ -1349,7 +1361,8 @@ export function Modal(props: ModalProps): JSXRenderable {
                   <iframe
                     data-ui-modal-iframe=""
                     src={src}
-                    title={resolvedTitle() ?? "嵌入内容"}
+                    title={resolvedTitle() ??
+                      uiViewText("嵌入内容", "嵌入內容", "Embedded content")}
                     class={() =>
                       twMerge(
                         "block h-full w-full min-h-0 border-0",

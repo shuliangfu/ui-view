@@ -28,6 +28,7 @@ import {
 import { FormItemControlIdContext } from "./form-item-control-id.ts";
 import { controlErrorBorder } from "./input-focus-ring.ts";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /**
  * Slider 内置文案。
@@ -40,10 +41,17 @@ export interface SliderMessages {
 }
 
 /** 默认中文文案 */
-export const defaultSliderMessages: SliderMessages = {
-  rangeMin: "范围最小值",
-  rangeMax: "范围最大值",
-};
+export const defaultSliderMessages: SliderMessages = localizedDefaults(
+  {
+    rangeMin: "范围最小值",
+    rangeMax: "范围最大值",
+  },
+  { rangeMin: "Range minimum", rangeMax: "Range maximum" },
+  {
+    rangeMin: "範圍最小值",
+    rangeMax: "範圍最大值",
+  },
+);
 
 export interface SliderProps {
   /** 控件尺寸，与 Input 相同；也可由外层 Form 的 size 注入 */

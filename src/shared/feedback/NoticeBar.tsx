@@ -12,6 +12,7 @@ import { Popconfirm } from "../../desktop/feedback/Popconfirm.tsx";
 import { isAlertClosed, writeAlertCloseCookie } from "./alert-close-cookie.ts";
 import { type MaybeSignal, readMaybeSignal } from "../form/maybe-signal.ts";
 import { IconInfo } from "../basic/icons/Info.tsx";
+import { localizedDefaults } from "../../locale.ts";
 
 export type NoticeBarTone = "info" | "success" | "warning" | "danger";
 
@@ -27,9 +28,15 @@ export interface NoticeBarMessages {
   close: string;
 }
 
-export const defaultNoticeBarMessages: NoticeBarMessages = {
-  close: "关闭",
-};
+export const defaultNoticeBarMessages: NoticeBarMessages = localizedDefaults(
+  {
+    close: "关闭",
+  },
+  { close: "Close" },
+  {
+    close: "關閉",
+  },
+);
 
 export interface NoticeBarProps {
   /** 文案；字符串／节点，或数组（一次一条，滚完再接下一条） */

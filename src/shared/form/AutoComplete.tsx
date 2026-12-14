@@ -32,6 +32,7 @@ import {
 } from "./input-focus-ring.ts";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /**
  * AutoComplete 内置文案。
@@ -42,9 +43,16 @@ export interface AutoCompleteMessages {
 }
 
 /** 默认中文文案 */
-export const defaultAutoCompleteMessages: AutoCompleteMessages = {
-  listbox: "建议列表",
-};
+export const defaultAutoCompleteMessages: AutoCompleteMessages =
+  localizedDefaults(
+    {
+      listbox: "建议列表",
+    },
+    { listbox: "Suggestions" },
+    {
+      listbox: "建議列表",
+    },
+  );
 
 export interface AutoCompleteProps {
   /** 建议选项（用于过滤展示；非空输入时按子串匹配，空输入时展示全部） */

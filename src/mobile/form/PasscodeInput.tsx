@@ -22,15 +22,23 @@ import {
   autoFocusAttr,
   bindAutoFocusRef,
 } from "../../shared/form/auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface PasscodeInputMessages {
   /** 无障碍标签；显式 `aria-label` 优先 */
   label: string;
 }
 
-export const defaultPasscodeInputMessages: PasscodeInputMessages = {
-  label: "验证码",
-};
+export const defaultPasscodeInputMessages: PasscodeInputMessages =
+  localizedDefaults(
+    {
+      label: "验证码",
+    },
+    { label: "Verification code" },
+    {
+      label: "驗證碼",
+    },
+  );
 
 export interface PasscodeInputProps {
   /** 控件尺寸，与 Input 相同；也可由外层 Form 的 size 注入 */

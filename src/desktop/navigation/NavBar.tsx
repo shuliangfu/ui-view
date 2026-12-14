@@ -8,6 +8,7 @@ import { twMerge } from "tailwind-merge";
 import type { JSXRenderable } from "@dreamer/view";
 import { Container } from "../../shared/layout/Container.tsx";
 import type { ContainerSize } from "../../shared/layout/Container.tsx";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface NavBarProps {
   /**
@@ -56,9 +57,16 @@ export interface DesktopNavBarMessages {
 }
 
 /** 默认中文文案 */
-export const defaultDesktopNavBarMessages: DesktopNavBarMessages = {
-  navAriaLabel: "主导航",
-};
+export const defaultDesktopNavBarMessages: DesktopNavBarMessages =
+  localizedDefaults(
+    {
+      navAriaLabel: "主导航",
+    },
+    { navAriaLabel: "Main navigation" },
+    {
+      navAriaLabel: "主導航",
+    },
+  );
 
 const defaultHeaderClass =
   "z-50 border-slate-200 bg-white/98 dark:border-slate-700/80 dark:bg-slate-900/98 shadow-sm shadow-slate-200/50 dark:shadow-slate-950/50 backdrop-blur-md";

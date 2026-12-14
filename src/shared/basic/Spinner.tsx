@@ -6,15 +6,22 @@
 import type { SizeVariant } from "../../shared/types.ts";
 import type { JSXRenderable } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface SpinnerMessages {
   /** role=status 的 aria-label */
   loading: string;
 }
 
-export const defaultSpinnerMessages: SpinnerMessages = {
-  loading: "Loading",
-};
+export const defaultSpinnerMessages: SpinnerMessages = localizedDefaults(
+  {
+    loading: "Loading",
+  },
+  { loading: "Loading" },
+  {
+    loading: "Loading",
+  },
+);
 
 export interface SpinnerProps {
   size?: SizeVariant;

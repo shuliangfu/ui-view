@@ -19,15 +19,23 @@ import {
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface FloatingPanelMessages {
   /** 遮罩关闭 aria-label */
   close: string;
 }
 
-export const defaultFloatingPanelMessages: FloatingPanelMessages = {
-  close: "关闭",
-};
+export const defaultFloatingPanelMessages: FloatingPanelMessages =
+  localizedDefaults(
+    {
+      close: "关闭",
+    },
+    { close: "Close" },
+    {
+      close: "關閉",
+    },
+  );
 
 export interface FloatingPanelProps {
   open?: ControlledOpenInput;

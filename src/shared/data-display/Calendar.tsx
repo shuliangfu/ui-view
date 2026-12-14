@@ -18,6 +18,7 @@ import {
   MONTHS,
   WEEKDAYS,
 } from "./calendar-utils.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export type CalendarMode = "month" | "year";
 
@@ -70,10 +71,29 @@ export interface CalendarMessages {
 }
 
 /** 默认中文文案 */
-export const defaultCalendarMessages: CalendarMessages = {
+export const defaultCalendarMessages: CalendarMessages = localizedDefaults({
   weekdays: WEEKDAYS,
   months: MONTHS,
-};
+}, {
+  weekdays: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"],
+  months: [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ],
+}, {
+  weekdays: WEEKDAYS,
+  months: MONTHS,
+});
 
 export function Calendar(props: CalendarProps): JSXRenderable {
   const {

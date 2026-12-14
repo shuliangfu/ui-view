@@ -40,6 +40,8 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
+import { localizedDefaults } from "../../locale.ts";
+import { uiViewText } from "../../locale.ts";
 
 export type PullRefreshStatus =
   | "idle"
@@ -95,12 +97,23 @@ export interface PullRefreshMessages {
 }
 
 /** 默认中文文案 */
-export const defaultPullRefreshMessages: PullRefreshMessages = {
-  pulling: "下拉即可刷新...",
-  loosing: "释放即可刷新...",
-  loading: "加载中...",
-  success: null,
-};
+export const defaultPullRefreshMessages: PullRefreshMessages =
+  localizedDefaults({
+    pulling: "下拉即可刷新...",
+    loosing: "释放即可刷新...",
+    loading: "加载中...",
+    success: null,
+  }, {
+    pulling: "Pull down to refresh...",
+    loosing: "Release to refresh...",
+    loading: "Loading...",
+    success: null,
+  }, {
+    pulling: "下拉即可重新整理...",
+    loosing: "釋放即可重新整理...",
+    loading: "載入中...",
+    success: null,
+  });
 
 /**
  * 判定「在列表顶部」的 scrollTop 上限（px）。
@@ -817,7 +830,11 @@ export function PullRefresh(props: PullRefreshProps): JSXRenderable {
 
   const owner = getOwner();
   if (owner == null) {
-    throw new Error("[PullRefresh] 须在 View Owner 下使用（getOwner() 为空）");
+    throw new Error(uiViewText(
+      "[PullRefresh] 须在 View Owner 下使用（getOwner() 为空）",
+      "[PullRefresh] 須在 View Owner 下使用（getOwner() 為空）",
+      "[PullRefresh] must be used under a View Owner (getOwner() is empty)",
+    ));
   }
 
   /** 在 memo 内读 `Signal` / getter，触摸与展示态与父级受控同步 */

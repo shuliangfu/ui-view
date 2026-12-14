@@ -61,6 +61,9 @@ import {
 import { FieldClearSlot } from "./field-clear-button.tsx";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
+import { uiViewClientLogger } from "../../client-logger.ts";
+import { uiViewText } from "../../locale.ts";
 
 /** 与 {@link DatePickerProps.mode} 中 `range` 对应的受控值形态 */
 export interface DatePickerRangeValue {
@@ -94,7 +97,7 @@ export interface DatePickerMessages {
 }
 
 /** 默认中文文案 */
-export const defaultDatePickerMessages: DatePickerMessages = {
+export const defaultDatePickerMessages: DatePickerMessages = localizedDefaults({
   placeholder: "请选择日期",
   dialog: "选择日期",
   confirm: "确定",
@@ -103,7 +106,25 @@ export const defaultDatePickerMessages: DatePickerMessages = {
   multipleSummary: (count) => `${count} 个日期`,
   calendarNav: {},
   clear: "清除",
-};
+}, {
+  placeholder: "Select date",
+  dialog: "Select date",
+  confirm: "OK",
+  cancel: "Cancel",
+  rangePlaceholder: "…",
+  multipleSummary: (count) => `${count} dates`,
+  calendarNav: {},
+  clear: "Clear",
+}, {
+  placeholder: "請選擇日期",
+  dialog: "選擇日期",
+  confirm: "確定",
+  cancel: "取消",
+  rangePlaceholder: "…",
+  multipleSummary: (count) => `${count} 個日期`,
+  calendarNav: {},
+  clear: "清除",
+});
 
 /** 受控值形态（由 {@link DatePickerProps.mode} 决定具体语义） */
 export type DatePickerValue = string | DatePickerRangeValue | string[];
@@ -201,19 +222,43 @@ function resolveDatePickerFormatSpec(
   const raw = format?.trim() || DEFAULT_DATE_FORMAT;
   const parsed = parseDatePickerFormat(raw);
   if (!parsed.ok) {
-    console.warn(
-      `[DatePicker] format 无效：${parsed.error}，已使用 ${DEFAULT_DATE_FORMAT}`,
+    uiViewClientLogger.warn(
+      uiViewText(
+        `[DatePicker] format 无效：${parsed.error}，已使用 ${DEFAULT_DATE_FORMAT}`,
+        `[DatePicker] format 無效：${parsed.error}，已使用 ${DEFAULT_DATE_FORMAT}`,
+        `[DatePicker] Invalid format: ${parsed.error}; using ${DEFAULT_DATE_FORMAT}`,
+      ),
     );
     const fb = parseDatePickerFormat(DEFAULT_DATE_FORMAT);
-    if (!fb.ok) throw new Error("[DatePicker] 内置默认 format 解析失败");
+    if (!fb.ok) {
+      throw new Error(
+        uiViewText(
+          "[DatePicker] 内置默认 format 解析失败",
+          "[DatePicker] 內建預設 format 解析失敗",
+          "[DatePicker] Failed to parse the built-in default format",
+        ),
+      );
+    }
     return fb.spec;
   }
   if (mode !== "single" && parsed.spec.granularity !== "day") {
-    console.warn(
-      "[DatePicker] range/multiple 仅支持含「日」的完整日期（如 YYYY-MM-DD），已回退默认 format",
+    uiViewClientLogger.warn(
+      uiViewText(
+        "[DatePicker] range/multiple 仅支持含「日」的完整日期（如 YYYY-MM-DD），已回退默认 format",
+        "[DatePicker] range/multiple 僅支援含「日」的完整日期（如 YYYY-MM-DD），已回退預設 format",
+        "[DatePicker] range/multiple only support full dates that include the day (e.g. YYYY-MM-DD); fell back to the default format",
+      ),
     );
     const fb = parseDatePickerFormat(DEFAULT_DATE_FORMAT);
-    if (!fb.ok) throw new Error("[DatePicker] 内置默认 format 解析失败");
+    if (!fb.ok) {
+      throw new Error(
+        uiViewText(
+          "[DatePicker] 内置默认 format 解析失败",
+          "[DatePicker] 內建預設 format 解析失敗",
+          "[DatePicker] Failed to parse the built-in default format",
+        ),
+      );
+    }
     return fb.spec;
   }
   return parsed.spec;

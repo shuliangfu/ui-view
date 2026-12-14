@@ -20,6 +20,7 @@ import {
   yearGridPageStart,
 } from "../data-display/calendar-utils.ts";
 import type { PickerDateGranularity } from "./picker-format.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /** 日历头部子面板类型 */
 export type PickerCalendarHeaderPanel = "day" | "month" | "year";
@@ -67,26 +68,78 @@ export interface PickerCalendarNavMessages {
 }
 
 /** 默认中文文案（月份与 calendar-utils.MONTHS 同步） */
-export const defaultPickerCalendarNavMessages: PickerCalendarNavMessages = {
-  prevMonth: "上一月",
-  nextMonth: "下一月",
-  monthAndYear: "选择月份与年份",
-  prevYear: "上一年",
-  nextYear: "下一年",
-  yearPanel: "选择年份",
-  prevYearPage: "上一组年份",
-  nextYearPage: "下一组年份",
-  backToDayLabel: "返回日历视图",
-  backToDayText: "返回日历",
-  backToMonthLabel: "返回月份选择",
-  backToMonthText: "返回选月",
-  monthGrid: "选择月份",
-  yearGrid: "选择年份",
-  monthNames: MONTHS,
-  formatYearMonth: (y, label) => `${y}年 ${label}`,
-  formatYear: (y) => `${y}年`,
-  formatYearRange: (s, e) => `${s}年 — ${e}年`,
-};
+export const defaultPickerCalendarNavMessages: PickerCalendarNavMessages =
+  localizedDefaults({
+    prevMonth: "上一月",
+    nextMonth: "下一月",
+    monthAndYear: "选择月份与年份",
+    prevYear: "上一年",
+    nextYear: "下一年",
+    yearPanel: "选择年份",
+    prevYearPage: "上一组年份",
+    nextYearPage: "下一组年份",
+    backToDayLabel: "返回日历视图",
+    backToDayText: "返回日历",
+    backToMonthLabel: "返回月份选择",
+    backToMonthText: "返回选月",
+    monthGrid: "选择月份",
+    yearGrid: "选择年份",
+    monthNames: MONTHS,
+    formatYearMonth: (y, label) => `${y}年 ${label}`,
+    formatYear: (y) => `${y}年`,
+    formatYearRange: (s, e) => `${s}年 — ${e}年`,
+  }, {
+    prevMonth: "Previous month",
+    nextMonth: "Next month",
+    monthAndYear: "Choose month and year",
+    prevYear: "Previous year",
+    nextYear: "Next year",
+    yearPanel: "Choose year",
+    prevYearPage: "Previous years",
+    nextYearPage: "Next years",
+    backToDayLabel: "Back to calendar",
+    backToDayText: "Back to calendar",
+    backToMonthLabel: "Back to month selection",
+    backToMonthText: "Back to months",
+    monthGrid: "Choose month",
+    yearGrid: "Choose year",
+    monthNames: [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ],
+    formatYearMonth: (y, label) => `${label} ${y}`,
+    formatYear: (y) => `${y}`,
+    formatYearRange: (s, e) => `${s} — ${e}`,
+  }, {
+    prevMonth: "上一月",
+    nextMonth: "下一月",
+    monthAndYear: "選擇月份與年份",
+    prevYear: "上一年",
+    nextYear: "下一年",
+    yearPanel: "選擇年份",
+    prevYearPage: "上一組年份",
+    nextYearPage: "下一組年份",
+    backToDayLabel: "返回日曆檢視",
+    backToDayText: "返回日曆",
+    backToMonthLabel: "返回月份選擇",
+    backToMonthText: "返回選月",
+    monthGrid: "選擇月份",
+    yearGrid: "選擇年份",
+    monthNames: MONTHS,
+    formatYearMonth: (y, label) => `${y}年 ${label}`,
+    formatYear: (y) => `${y}年`,
+    formatYearRange: (s, e) => `${s}年 — ${e}年`,
+  });
 
 export interface PickerCalendarNavProps {
   /** 面板当前展示的年月（与下方日网格一致） */

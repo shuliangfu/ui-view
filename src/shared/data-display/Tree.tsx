@@ -31,6 +31,7 @@ import {
   safeIsSignal,
   writeSignalValue,
 } from "../safe-signal.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export interface TreeNode {
   /** 唯一 key */
@@ -56,10 +57,17 @@ export interface TreeMessages {
   collapse: string;
 }
 
-export const defaultTreeMessages: TreeMessages = {
-  expand: "展开",
-  collapse: "收起",
-};
+export const defaultTreeMessages: TreeMessages = localizedDefaults(
+  {
+    expand: "展开",
+    collapse: "收起",
+  },
+  { expand: "Expand", collapse: "Collapse" },
+  {
+    expand: "展開",
+    collapse: "收起",
+  },
+);
 
 export interface TreeProps {
   /** 树数据 */

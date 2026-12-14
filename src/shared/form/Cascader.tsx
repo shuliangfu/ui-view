@@ -52,6 +52,7 @@ import {
   resolvePickerViewportAttach,
 } from "./picker-portal-utils.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 /**
  * 级联一层的节点；静态数据用 `children` 嵌套下一层（深度不限）。
@@ -102,7 +103,7 @@ export interface CascaderMessages {
 }
 
 /** 默认中文文案 */
-export const defaultCascaderMessages: CascaderMessages = {
+export const defaultCascaderMessages: CascaderMessages = localizedDefaults({
   placeholder: "请选择",
   triggerFallback: "级联选择",
   dialog: "级联选择",
@@ -112,7 +113,27 @@ export const defaultCascaderMessages: CascaderMessages = {
   clear: "清除",
   searchPlaceholder: "搜索",
   noMatch: "无匹配选项",
-};
+}, {
+  placeholder: "Please select",
+  triggerFallback: "Cascader",
+  dialog: "Cascader",
+  loading: "Loading…",
+  emptyFirst: "No options",
+  emptyChild: "No sub-options",
+  clear: "Clear",
+  searchPlaceholder: "Search",
+  noMatch: "No matching options",
+}, {
+  placeholder: "請選擇",
+  triggerFallback: "級聯選擇",
+  dialog: "級聯選擇",
+  loading: "載入中…",
+  emptyFirst: "暫無選項",
+  emptyChild: "無下級選項",
+  clear: "清除",
+  searchPlaceholder: "搜尋",
+  noMatch: "無匹配選項",
+});
 
 /** 级联展示形态：`dropdown` 多列浮层；`native` 两级内双原生 select（无 `loadChildren`） */
 export type CascaderAppearance = "dropdown" | "native";

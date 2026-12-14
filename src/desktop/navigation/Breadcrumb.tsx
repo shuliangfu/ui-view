@@ -9,6 +9,7 @@ import { Link } from "../../shared/basic/Link.tsx";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
 import { IconChevronRight } from "../../shared/basic/icons/ChevronRight.tsx";
 import type { BreadcrumbItem } from "../../shared/navigation/breadcrumb-types.ts";
+import { localizedDefaults } from "../../locale.ts";
 
 export type { BreadcrumbItem };
 export interface BreadcrumbProps {
@@ -31,9 +32,15 @@ export interface BreadcrumbMessages {
 }
 
 /** 默认中文文案 */
-export const defaultBreadcrumbMessages: BreadcrumbMessages = {
-  navAriaLabel: "Breadcrumb",
-};
+export const defaultBreadcrumbMessages: BreadcrumbMessages = localizedDefaults(
+  {
+    navAriaLabel: "Breadcrumb",
+  },
+  { navAriaLabel: "Breadcrumb" },
+  {
+    navAriaLabel: "Breadcrumb",
+  },
+);
 
 export function Breadcrumb(props: BreadcrumbProps): JSXRenderable {
   const { items, separator, onItemClick, class: className } = props;

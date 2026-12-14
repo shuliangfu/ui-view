@@ -11,8 +11,9 @@
 import { Button } from "../../shared/basic/Button.tsx";
 import { createMemo, type JSXRenderable } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
-import { defaultModalMessages, Modal } from "./Modal.tsx";
+import { Modal } from "./Modal.tsx";
 import type { ModalMessages, ModalPlacement, ModalProps } from "./Modal.tsx";
+import { localizedDefaults } from "../../locale.ts";
 
 /**
  * Dialog 内置文案；继承 {@link ModalMessages}（关闭、全屏等），并新增确定/取消默认文案。
@@ -25,11 +26,28 @@ export interface DialogMessages extends ModalMessages {
 }
 
 /** 默认中文文案 */
-export const defaultDialogMessages: DialogMessages = {
-  ...defaultModalMessages,
+export const defaultDialogMessages: DialogMessages = localizedDefaults({
+  close: "关闭",
+  enterFullscreen: "全屏",
+  exitFullscreen: "退出全屏",
+  mask: "遮罩",
   confirm: "确定",
   cancel: "取消",
-};
+}, {
+  close: "Close",
+  enterFullscreen: "Fullscreen",
+  exitFullscreen: "Exit fullscreen",
+  mask: "Mask",
+  confirm: "OK",
+  cancel: "Cancel",
+}, {
+  close: "關閉",
+  enterFullscreen: "全螢幕",
+  exitFullscreen: "退出全螢幕",
+  mask: "遮罩",
+  confirm: "確定",
+  cancel: "取消",
+});
 
 /**
  * 类系统确认框：小屏左右留白；`actionSheet` 自底部上滑；`default` 为原仅桌面 520 横排。默认定/取为横排，与旧版一致。
