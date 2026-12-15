@@ -211,7 +211,7 @@ function transferOptionLabel(
 }
 
 const transferListShellCls =
-  "border border-slate-200 dark:border-slate-600 rounded-lg overflow-hidden flex flex-col bg-slate-100 shadow-inner dark:shadow-[inset_0_2px_5px_rgb(0_0_0_/_0.55),inset_0_-1px_0_rgb(255_255_255_/_0.06)] dark:bg-slate-900/70";
+  "border border-slate-200 dark:border-slate-600 rounded-lg overflow-hidden flex flex-col bg-slate-100 shadow-inner dark:bg-slate-900/70 dark:shadow-[inset_0_2px_5px_rgb(0_0_0_/_0.55),inset_0_-1px_0_rgb(255_255_255_/_0.06)]";
 
 const transferTitleCls: Record<SizeVariant, string> = {
   xs: "px-2 py-1 text-xs",
@@ -376,7 +376,7 @@ function TransferColumn(props: TransferColumnProps) {
           role="searchbox"
           autocomplete="off"
           class={twMerge(
-            "m-2 border border-slate-300 dark:border-slate-600 rounded bg-slate-100 shadow-inner dark:shadow-[inset_0_2px_5px_rgb(0_0_0_/_0.55),inset_0_-1px_0_rgb(255_255_255_/_0.06)] dark:bg-slate-900/70 w-[calc(100%-1rem)]",
+            "m-2 border border-slate-300 dark:border-slate-600 rounded bg-slate-100 shadow-inner dark:bg-slate-900/70 dark:shadow-[inset_0_2px_5px_rgb(0_0_0_/_0.55),inset_0_-1px_0_rgb(255_255_255_/_0.06)] w-[calc(100%-1rem)]",
             transferSearchCls[size],
           )}
           placeholder={searchPlaceholder}

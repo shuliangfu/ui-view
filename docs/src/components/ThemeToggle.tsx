@@ -20,7 +20,7 @@ const docsThemeClientOptions: ThemeOptions = {
   strategy: "class",
   darkClass: "dark",
   storageKey: "ui-view-docs-theme",
-  storageType: "localStorage",
+  storageType: "cookie",
   transitionDuration: 200,
 };
 
@@ -85,7 +85,7 @@ const MoonIcon = () => (
 );
 
 /**
- * 保证 Theme 单例与 head 防闪脚本同一 storageKey，再执行切换。
+ * 保证 Theme 单例与 head 防闪脚本同一 cookie 键，再执行切换。
  */
 function handleThemeToggle(_e: Event): void {
   if (typeof globalThis.document === "undefined") return;

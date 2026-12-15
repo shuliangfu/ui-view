@@ -218,7 +218,7 @@ export function SignaturePad(props: SignaturePadProps): JSXRenderable {
     >
       <div
         class={twMerge(
-          "relative overflow-hidden rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-100 shadow-inner dark:shadow-[inset_0_2px_5px_rgb(0_0_0_/_0.55),inset_0_-1px_0_rgb(255_255_255_/_0.06)] dark:bg-slate-900/70",
+          "relative overflow-hidden rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-100 shadow-inner dark:bg-slate-900/70 dark:shadow-[inset_0_2px_5px_rgb(0_0_0_/_0.55),inset_0_-1px_0_rgb(255_255_255_/_0.06)]",
           error && controlErrorBorder,
         )}
       >

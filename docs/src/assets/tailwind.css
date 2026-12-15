@@ -17,6 +17,14 @@
 /* 主题由头部导航切换，通过 html.dark 控制 */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * 表单／分页等凹槽底大量使用 dark:bg-slate-900/70。
+ * 与 dark:shadow-[...rgb(0_0_0_/_0.55)...] 写在同一候选串时，
+ * Tailwind 扫描会吃掉后面的 /70，构建产物里长期缺这个工具类，
+ * 点主题切换后 Input／Select 背景仍停在浅色。强制内联生成。
+ */
+@source inline("dark:bg-slate-900/70");
+
 @theme {
   /* 文档站主色：teal，区别于后台蓝
   --color-primary-500: #14b8a6;

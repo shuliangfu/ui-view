@@ -111,7 +111,7 @@ export interface TextareaProps {
 
 /** 基础底纹（不含 ring）；`w-full min-w-0` 覆盖原生 textarea 默认 cols 导致的窄宽度，并在 grid/flex 子项中正确伸缩 */
 const textareaSurface =
-  "box-border w-full min-w-0 border bg-slate-100 shadow-inner dark:shadow-[inset_0_2px_5px_rgb(0_0_0_/_0.55),inset_0_-1px_0_rgb(255_255_255_/_0.06)] dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border-slate-300 dark:border-slate-600 focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed transition-colors resize-y";
+  "box-border w-full min-w-0 border bg-slate-100 shadow-inner dark:bg-slate-900/70 dark:shadow-[inset_0_2px_5px_rgb(0_0_0_/_0.55),inset_0_-1px_0_rgb(255_255_255_/_0.06)] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border-slate-300 dark:border-slate-600 focus:outline-hidden disabled:opacity-50 disabled:cursor-not-allowed transition-colors resize-y";
 const textareaSizeClasses: Record<SizeVariant, string> = {
   xs: "px-2.5 py-1 text-xs rounded-md min-h-[64px]",
   sm: "px-3 py-1.5 text-sm rounded-md min-h-[72px]",
