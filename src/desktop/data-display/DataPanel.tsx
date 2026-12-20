@@ -79,6 +79,7 @@ import {
   readPageSizeCookie,
   writePageSizeCookie,
 } from "../../shared/navigation/page-size-cookie.ts";
+import { replaceHistoryUrl } from "../../shared/navigation/history-url.ts";
 import { checkboxInputSurface } from "../form/Checkbox.tsx";
 import { FormItem } from "../form/FormItem.tsx";
 import { Input } from "../form/Input.tsx";
@@ -1092,10 +1093,9 @@ export function DataPanel(props: PanelProps): JSXRenderable {
           }
           const qs = params.toString();
           const hash = (g.location as { hash?: string }).hash || "";
-          g.history.replaceState(
-            null,
-            "",
+          replaceHistoryUrl(
             g.location.pathname + (qs ? `?${qs}` : "") + hash,
+            null,
           );
         }
         loading.value = false;
@@ -1152,10 +1152,9 @@ export function DataPanel(props: PanelProps): JSXRenderable {
       }
       const qs = params.toString();
       const hash = (g.location as { hash?: string }).hash || "";
-      g.history.replaceState(
-        null,
-        "",
+      replaceHistoryUrl(
         g.location.pathname + (qs ? `?${qs}` : "") + hash,
+        null,
       );
     }
     await holdBusy(started, opts?.minBusyMs);

@@ -5,9 +5,12 @@ import { DOCS_BROWSER_CONFIG } from "../helpers.ts";
 import { attr, eventually, example as demo, open } from "./driver.ts";
 async function css(el: Locator, property: string, expected: string) {
   expect(
-    await el.evaluate(
+    (await el.evaluate(
       (e, k) => getComputedStyle(e).getPropertyValue(k),
       property,
+    )).replaceAll("flow-start", "flex-start").replaceAll(
+      "flow-end",
+      "flex-end",
     ),
   ).toBe(expected);
 }

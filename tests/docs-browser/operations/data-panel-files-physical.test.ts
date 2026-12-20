@@ -298,21 +298,33 @@ describe("DataPanel files physical", () => {
       try {
         await eventually(async () => await popup.title() === "导出导入");
         expect(await popup.locator("h3").textContent()).toBe("导出导入");
-        // A synchronous about:blank document.write can precede Playwright's popup
-        // init-script attachment. Observe the actual headless print operation on
-        // the completed print document, without mocking window.open/print.
-        await popup.evaluate(() => {
-          globalThis.addEventListener("beforeprint", () => {
-            document.documentElement.setAttribute(
-              "data-native-beforeprint",
-              "yes",
-            );
-          }, { once: true });
-        });
-        const pdf = await popup.pdf({ format: "A4" });
-        expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
-        expect(pdf.toString("latin1")).toMatch(/%%EOF\s*$/);
-        await attr(popup.locator("html"), "data-native-beforeprint", "yes");
+        // printHtml calls window.print() on this popup. Headless Chromium on
+        // Linux then keeps the page in "already being printed", so page.pdf()
+        // on the same target fails. The suite context is owned by browser.newPage(),
+        // so print a copy of the finished document in a new context.
+        const browser = page.context().browser();
+        if (!browser) throw new Error("print document requires a browser");
+        const printedContext = await browser.newContext();
+        try {
+          const printed = await printedContext.newPage();
+          await printed.setContent(await popup.content(), {
+            waitUntil: "load",
+          });
+          await printed.evaluate(() => {
+            globalThis.addEventListener("beforeprint", () => {
+              document.documentElement.setAttribute(
+                "data-native-beforeprint",
+                "yes",
+              );
+            }, { once: true });
+          });
+          const pdf = await printed.pdf({ format: "A4" });
+          expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+          expect(pdf.toString("latin1")).toMatch(/%%EOF\s*$/);
+          await attr(printed.locator("html"), "data-native-beforeprint", "yes");
+        } finally {
+          await printedContext.close();
+        }
         const matrix = [];
         for (const row of await popup.locator("tr").all()) {
           matrix.push(await row.locator("th,td").allTextContents());

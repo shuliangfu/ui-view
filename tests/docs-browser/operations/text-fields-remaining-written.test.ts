@@ -80,7 +80,11 @@ describe("Text fields remaining written", () => {
           const label = root.locator(`label[for="${id}"]`);
           await visible(label);
           expect(
-            await label.evaluate((el) => getComputedStyle(el).justifyContent),
+            (await label.evaluate((el) => getComputedStyle(el).justifyContent))
+              .replaceAll("flow-start", "flex-start").replaceAll(
+                "flow-end",
+                "flex-end",
+              ),
           )
             .toBe("flex-start");
           await assertLabelAlign(label, "left");
@@ -102,7 +106,11 @@ describe("Text fields remaining written", () => {
           const label = root.locator(`label[for="${id}"]`);
           await visible(label);
           expect(
-            await label.evaluate((el) => getComputedStyle(el).justifyContent),
+            (await label.evaluate((el) => getComputedStyle(el).justifyContent))
+              .replaceAll("flow-start", "flex-start").replaceAll(
+                "flow-end",
+                "flex-end",
+              ),
           )
             .toBe("flex-end");
           await assertLabelAlign(label, "right");

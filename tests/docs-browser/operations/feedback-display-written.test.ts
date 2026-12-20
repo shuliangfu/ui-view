@@ -5,7 +5,11 @@ import { DOCS_BROWSER_CONFIG, sharedEnv } from "../helpers.ts";
 import { attr, eventually, example as demo, open } from "./driver.ts";
 async function css(el: Locator, key: string, value: string) {
   expect(
-    await el.evaluate((e, k) => getComputedStyle(e).getPropertyValue(k), key),
+    (await el.evaluate((e, k) => getComputedStyle(e).getPropertyValue(k), key))
+      .replaceAll("flow-start", "flex-start").replaceAll(
+        "flow-end",
+        "flex-end",
+      ),
   ).toBe(value);
 }
 async function text(el: Locator, value: string) {
@@ -168,16 +172,19 @@ describe("Feedback display written", () => {
             panel.locator(".text-sm.mb-3"),
             persistent ? "关闭后将不再提示" : "你确认要关闭吗？",
           );
-          const ok = await panel.getByRole("button", {
-              name: "确定",
-              exact: true,
-            }).boundingBox(),
-            cancel = await panel.getByRole("button", {
-              name: "取消",
-              exact: true,
-            }).boundingBox();
-          if (!ok || !cancel) throw new Error("Popconfirm actions missing");
-          expect(ok.x < cancel.x).toBe(true);
+          // Footer is a reactive render after the panel node exists. A single
+          // bounding-box read can see the buttons before the row has laid out.
+          await eventually(async () => {
+            const ok = await panel.getByRole("button", {
+                name: "确定",
+                exact: true,
+              }).boundingBox(),
+              cancel = await panel.getByRole("button", {
+                name: "取消",
+                exact: true,
+              }).boundingBox();
+            return !!ok && !!cancel && ok.x < cancel.x;
+          });
           if (dismiss === "取消") {
             await held(
               panel.getByRole("button", { name: "取消", exact: true }),

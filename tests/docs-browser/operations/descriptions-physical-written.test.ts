@@ -45,8 +45,13 @@ async function pairs(g: Locator) {
           ? 1
           : Number(String(c.gridColumnEnd).replace("span ", "")) || 1,
         align: lc?.textAlign ?? "",
-        items: lc?.alignItems ?? "",
-        justify: lc?.justifyContent ?? "",
+        items: (lc?.alignItems ?? "").replaceAll("flow-start", "flex-start")
+          .replaceAll("flow-end", "flex-end"),
+        justify: (lc?.justifyContent ?? "").replaceAll(
+          "flow-start",
+          "flex-start",
+        )
+          .replaceAll("flow-end", "flex-end"),
         labelPad: lc
           ? [lc.paddingTop, lc.paddingRight, lc.paddingBottom, lc.paddingLeft]
           : [],

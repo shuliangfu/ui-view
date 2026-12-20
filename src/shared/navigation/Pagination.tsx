@@ -22,6 +22,7 @@ import {
   resolvePaginationPreset,
 } from "./pagination-utils.ts";
 import { readPageSizeCookie, writePageSizeCookie } from "./page-size-cookie.ts";
+import { replaceHistoryUrl } from "./history-url.ts";
 import { localizedDefaults } from "../../locale.ts";
 
 export {
@@ -187,11 +188,7 @@ function updateUrlSearch(page: number, pageSize: number) {
   const u = new URL(globalThis.location.href);
   u.searchParams.set("page", String(page));
   u.searchParams.set("pageSize", String(pageSize));
-  globalThis.history.replaceState(
-    globalThis.history.state,
-    "",
-    u.pathname + u.search,
-  );
+  replaceHistoryUrl(u.pathname + u.search, globalThis.history.state);
 }
 
 const sizeBtnCls: Record<PaginationSize, string> = {

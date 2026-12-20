@@ -6,6 +6,7 @@
  */
 import type { JSXRenderable } from "@dreamer/view";
 import { Tabs, type TabsType } from "../../shared/layout/Tabs.tsx";
+import { replaceHistoryUrl } from "../../shared/navigation/history-url.ts";
 
 /** One tab on DataPanel or DataView. */
 export interface DataChromeTab {
@@ -54,10 +55,9 @@ export function writeTabToLocation(param: string, key: string): void {
   if (key) p.set(param, key);
   else p.delete(param);
   const qs = p.toString();
-  g.history.replaceState(
-    null,
-    "",
+  replaceHistoryUrl(
     g.location.pathname + (qs ? `?${qs}` : "") + (g.location.hash || ""),
+    null,
   );
 }
 

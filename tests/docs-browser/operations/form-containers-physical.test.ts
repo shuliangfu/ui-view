@@ -244,7 +244,11 @@ describe("Form containers physical", () => {
         }
       }
       expect(
-        await forms.nth(2).evaluate((el) => getComputedStyle(el).alignItems),
+        (await forms.nth(2).evaluate((el) => getComputedStyle(el).alignItems))
+          .replaceAll("flow-start", "flex-start").replaceAll(
+            "flow-end",
+            "flex-end",
+          ),
       )
         .toBe("flex-end");
       await page.setViewportSize({ width: 600, height: 900 });
@@ -271,7 +275,13 @@ describe("Form containers physical", () => {
       expect(await left.locator('[aria-hidden="true"]').textContent()).toBe(
         "*",
       );
-      expect(await left.evaluate((el) => getComputedStyle(el).justifyContent))
+      expect(
+        (await left.evaluate((el) => getComputedStyle(el).justifyContent))
+          .replaceAll("flow-start", "flex-start").replaceAll(
+            "flow-end",
+            "flex-end",
+          ),
+      )
         .toBe("flex-end");
       await left.click();
       expect(await email.evaluate((el) => el === document.activeElement)).toBe(

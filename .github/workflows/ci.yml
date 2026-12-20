@@ -59,11 +59,11 @@ jobs:
 
       - name: Install Playwright Chromium (Linux + system deps)
         if: runner.os == 'Linux'
-        run: npx -y playwright@1.59.1 install --with-deps chromium
+        run: npx -y playwright@1.66.0 install --with-deps chromium
 
       - name: Install Playwright Chromium
         if: runner.os != 'Linux'
-        run: npx -y playwright@1.59.1 install chromium
+        run: npx -y playwright@1.66.0 install chromium
 
       - name: Check
         run: deno check src/ plugin.ts
@@ -230,11 +230,11 @@ jobs:
 
       - name: Install Playwright Chromium (Linux + system deps)
         if: matrix.os != 'windows-latest' && runner.os == 'Linux'
-        run: npx -y playwright@1.59.1 install --with-deps chromium
+        run: npx -y playwright@1.66.0 install --with-deps chromium
 
       - name: Install Playwright Chromium
         if: matrix.os != 'windows-latest' && runner.os != 'Linux'
-        run: npx -y playwright@1.59.1 install chromium
+        run: npx -y playwright@1.66.0 install chromium
 
       - name: Test (Bun — unit + docs-browser)
         if: matrix.os != 'windows-latest'
@@ -290,11 +290,11 @@ jobs:
 
       - name: Install Playwright Chromium (Linux + system deps)
         if: runner.os == 'Linux'
-        run: npx -y playwright@1.59.1 install --with-deps chromium
+        run: npx -y playwright@1.66.0 install --with-deps chromium
 
       - name: Install Playwright Chromium
         if: runner.os != 'Linux'
-        run: npx -y playwright@1.59.1 install chromium
+        run: npx -y playwright@1.66.0 install chromium
 
       - name: Test (Node.js — unit + docs-browser)
         run: node --import tsx --test-force-exit test-node.mjs
