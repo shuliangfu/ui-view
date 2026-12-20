@@ -15,7 +15,8 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -71,21 +72,39 @@ async function findPort(start = 3000, maxAttempts = 200) {
   throw new Error(`test-node: no free port from ${base} (+${maxAttempts})`);
 }
 
-function waitHttpOk(url, deadlineMs) {
+function waitHttpOk(url, deadlineMs, child) {
   const deadline = Date.now() + deadlineMs;
-  return (async () => {
-    while (Date.now() < deadline) {
-      try {
-        const res = await fetch(url);
-        if (res.ok) return;
-      } catch {
-        /* not ready */
-      }
-      await new Promise((r) => setTimeout(r, 300));
-    }
-    throw new Error(
-      `test-node: docs server not ready within ${deadlineMs}ms: ${url}`,
+  let exitError = null;
+  const onExit = (code, signal) => {
+    exitError = new Error(
+      `test-node: docs server exited (${code ?? signal}) before ${url}`,
     );
+  };
+  if (child?.exitCode !== null && child?.exitCode !== undefined) {
+    throw new Error(
+      `test-node: docs server exited (${child.exitCode}) before ${url}`,
+    );
+  }
+  child?.on("exit", onExit);
+  return (async () => {
+    try {
+      while (Date.now() < deadline) {
+        if (exitError) throw exitError;
+        try {
+          const res = await fetch(url);
+          if (res.ok) return;
+        } catch {
+          /* not ready */
+        }
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      if (exitError) throw exitError;
+      throw new Error(
+        `test-node: docs server not ready within ${deadlineMs}ms: ${url}`,
+      );
+    } finally {
+      child?.removeListener("exit", onExit);
+    }
   })();
 }
 
@@ -129,7 +148,7 @@ const port = await findPort(3000);
 const baseUrl = `http://127.0.0.1:${port}`;
 console.log(`▶ shared docs server on ${baseUrl}`);
 
-function spawnDocs(docsPort) {
+function spawnDocs(docsPort, denoDir) {
   return spawn("deno", ["run", "-A", "src/main.ts"], {
     cwd: DOCS_ROOT,
     env: {
@@ -137,9 +156,11 @@ function spawnDocs(docsPort) {
       PORT: String(docsPort),
       UI_VIEW_DOCS_BROWSER_E2E: "1",
       CI: "true",
+      ...(denoDir ? { DENO_DIR: denoDir } : {}),
     },
     stdio: "inherit",
     detached: false,
+    windowsHide: true,
   });
 }
 
@@ -175,17 +196,25 @@ const childEnv = {
 
 let failed = 0;
 try {
-  // Windows CI 偶发 Deno npm 原生绑定初始化报 Access is denied (os error 5)，
-  // 导致 docs 进程退出而 Node 只看到 waitHttpOk 超时。启动失败时杀进程重试。
+  // Windows CI 偶发 Deno npm 原生绑定初始化报 Access is denied (os error 5)。
+  // 进程马上退出，坏掉的 npm 缓存会让紧接着的重试立刻再失败。子进程一旦退出就停止等待，
+  // 并从第二次起换一个新的 DENO_DIR。
   const docsDeadline = Number.isFinite(startMs) ? startMs : 180000;
   const docsAttempts = process.platform === "win32" ? 3 : 1;
   let docsReady = false;
   let lastDocsErr;
   for (let attempt = 1; attempt <= docsAttempts; attempt++) {
     shutdownDocs();
-    docsProc = spawnDocs(port);
+    const denoDir = process.platform === "win32" && attempt > 1
+      ? join(tmpdir(), `ui-view-docs-deno-${process.pid}-${attempt}`)
+      : undefined;
+    if (denoDir) {
+      rmSync(denoDir, { recursive: true, force: true });
+      console.error(`docs server attempt ${attempt} uses a fresh DENO_DIR`);
+    }
+    docsProc = spawnDocs(port, denoDir);
     try {
-      await waitHttpOk(baseUrl + "/", docsDeadline);
+      await waitHttpOk(baseUrl + "/", docsDeadline, docsProc);
       docsReady = true;
       console.log(`✓ docs server ready`);
       break;
@@ -196,6 +225,7 @@ try {
         e,
       );
       shutdownDocs();
+      if (denoDir) rmSync(denoDir, { recursive: true, force: true });
       if (attempt < docsAttempts) {
         await new Promise((r) => setTimeout(r, 1500));
       }
