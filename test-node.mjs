@@ -15,8 +15,8 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
-import { existsSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { cpSync, existsSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   collectUiViewTestFiles,
@@ -127,7 +127,22 @@ function supportsTestForceExit() {
 }
 const TEST_FORCE_EXIT = supportsTestForceExit();
 
-const tsxImport = resolveTsxImport();
+function pinTsxLoader(specifier) {
+  // Deno 管理 node_modules 时会删掉 npm 装的 tsx。子进程 --import 改用副本。
+  if (process.platform !== "win32" || !process.env.RUNNER_TEMP) {
+    return specifier;
+  }
+  const src = fileURLToPath(specifier);
+  const pkg = join(ROOT, "node_modules", "tsx");
+  if (!src.startsWith(pkg + sep)) return specifier;
+  const dest = join(process.env.RUNNER_TEMP, "tsx-pin");
+  cpSync(pkg, dest, { recursive: true, force: true });
+  const pinned = pathToFileURL(join(dest, "dist", "loader.mjs")).href;
+  console.log(`tsx loader pinned: ${pinned}`);
+  return pinned;
+}
+
+const tsxImport = pinTsxLoader(resolveTsxImport());
 console.log(`tsx loader: ${tsxImport}`);
 console.log(
   `--test-force-exit: ${
