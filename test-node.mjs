@@ -15,8 +15,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
-import { existsSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -148,15 +147,43 @@ const port = await findPort(3000);
 const baseUrl = `http://127.0.0.1:${port}`;
 console.log(`▶ shared docs server on ${baseUrl}`);
 
+/** GitHub-hosted Windows: keep the Deno npm tree on a short path. */
+function windowsCiDenoDir() {
+  if (process.platform !== "win32" || !process.env.RUNNER_TEMP) {
+    return undefined;
+  }
+  return join(process.env.RUNNER_TEMP, "dv");
+}
+
+/** Downloaded .exe files stay blocked and the next spawn returns os error 5. */
+function unblockWindowsTree(dir) {
+  if (!dir) return;
+  const literal = dir.replaceAll("'", "''");
+  spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `if (Test-Path -LiteralPath '${literal}') { Get-ChildItem -LiteralPath '${literal}' -Recurse -File -ErrorAction SilentlyContinue | Unblock-File }`,
+    ],
+    { stdio: "inherit" },
+  );
+}
+
 function spawnDocs(docsPort, denoDir) {
-  return spawn("deno", ["run", "-A", "src/main.ts"], {
+  const args = ["run", "-A"];
+  // GitHub Windows 拒绝在仓库里建 npm symlink（os error 5）。
+  if (denoDir) args.push("--node-modules-dir=none");
+  args.push("src/main.ts");
+  return spawn("deno", args, {
     cwd: DOCS_ROOT,
     env: {
       ...process.env,
       PORT: String(docsPort),
       UI_VIEW_DOCS_BROWSER_E2E: "1",
       CI: "true",
-      ...(denoDir ? { DENO_DIR: denoDir } : {}),
+      ...(denoDir ? { DENO_DIR: denoDir, RUST_BACKTRACE: "1" } : {}),
     },
     stdio: "inherit",
     detached: false,
@@ -196,23 +223,18 @@ const childEnv = {
 
 let failed = 0;
 try {
-  // Windows CI 偶发 Deno npm 原生绑定初始化报 Access is denied (os error 5)。
-  // 进程马上退出，坏掉的 npm 缓存会让紧接着的重试立刻再失败。子进程一旦退出就停止等待，
-  // 并从第二次起换一个新的 DENO_DIR。
+  // Windows CI：Deno 在 npm 装完后报 Access is denied (os error 5)，多半是
+  // 超长缓存路径或刚下载的二进制仍带 Zone.Identifier。固定短 DENO_DIR，
+  // 进程一退出就停等，解除阻止后再用同一缓存重试。
   const docsDeadline = Number.isFinite(startMs) ? startMs : 180000;
-  const docsAttempts = process.platform === "win32" ? 3 : 1;
+  const docsDenoDir = windowsCiDenoDir();
+  const docsAttempts = docsDenoDir ? 4 : 1;
   let docsReady = false;
   let lastDocsErr;
   for (let attempt = 1; attempt <= docsAttempts; attempt++) {
     shutdownDocs();
-    const denoDir = process.platform === "win32" && attempt > 1
-      ? join(tmpdir(), `ui-view-docs-deno-${process.pid}-${attempt}`)
-      : undefined;
-    if (denoDir) {
-      rmSync(denoDir, { recursive: true, force: true });
-      console.error(`docs server attempt ${attempt} uses a fresh DENO_DIR`);
-    }
-    docsProc = spawnDocs(port, denoDir);
+    if (attempt > 1) unblockWindowsTree(docsDenoDir);
+    docsProc = spawnDocs(port, docsDenoDir);
     try {
       await waitHttpOk(baseUrl + "/", docsDeadline, docsProc);
       docsReady = true;
@@ -225,9 +247,8 @@ try {
         e,
       );
       shutdownDocs();
-      if (denoDir) rmSync(denoDir, { recursive: true, force: true });
       if (attempt < docsAttempts) {
-        await new Promise((r) => setTimeout(r, 1500));
+        await new Promise((r) => setTimeout(r, 3000));
       }
     }
   }
