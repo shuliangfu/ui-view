@@ -127,8 +127,13 @@ function supportsTestForceExit() {
 }
 const TEST_FORCE_EXIT = supportsTestForceExit();
 
+function copyDeref(src, dest) {
+  cpSync(src, dest, { recursive: true, force: true, dereference: true });
+}
+
 function pinTsxLoader(specifier) {
   // Deno 管理 node_modules 时会删掉 npm 装的 tsx。子进程 --import 改用副本。
+  // loader 里的 `import "esbuild"` 从副本所在目录向上找，不会回到仓库 node_modules。
   if (process.platform !== "win32" || !process.env.RUNNER_TEMP) {
     return specifier;
   }
@@ -136,7 +141,22 @@ function pinTsxLoader(specifier) {
   const pkg = join(ROOT, "node_modules", "tsx");
   if (!src.startsWith(pkg + sep)) return specifier;
   const dest = join(process.env.RUNNER_TEMP, "tsx-pin");
-  cpSync(pkg, dest, { recursive: true, force: true });
+  copyDeref(pkg, dest);
+  const esbuildSrc = join(ROOT, "node_modules", "esbuild");
+  if (!existsSync(esbuildSrc)) {
+    throw new Error("tsx pin: esbuild is not in node_modules");
+  }
+  copyDeref(esbuildSrc, join(dest, "node_modules", "esbuild"));
+  const platDir = `${process.platform}-${process.arch}`;
+  const platCandidates = [
+    join(ROOT, "node_modules", "@esbuild", platDir),
+    join(esbuildSrc, "node_modules", "@esbuild", platDir),
+  ];
+  const platSrc = platCandidates.find((p) => existsSync(p));
+  if (!platSrc) {
+    throw new Error(`tsx pin: missing @esbuild/${platDir}`);
+  }
+  copyDeref(platSrc, join(dest, "node_modules", "@esbuild", platDir));
   const pinned = pathToFileURL(join(dest, "dist", "loader.mjs")).href;
   console.log(`tsx loader pinned: ${pinned}`);
   return pinned;
