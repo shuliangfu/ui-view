@@ -293,6 +293,11 @@ describe("文档页 E2E：/desktop/data-display/data-view（DataView 数据明�
         };
       }
       const sel = '[role="dialog"] [data-testid="dv-fld-name"] input';
+      // Modal 打开后在下一帧聚焦首个控件。等这一帧结束再把焦点放到姓名框，
+      // 否则开场聚焦会在第一次输入前把焦点抢走。
+      await new Promise((res) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => res(undefined)))
+      );
       const first = document.querySelector(sel) as HTMLInputElement | null;
       if (!first) {
         return {
@@ -304,13 +309,20 @@ describe("文档页 E2E：/desktop/data-display/data-view（DataView 数据明�
         };
       }
       first.focus();
-      if (document.activeElement !== first) {
+      const held = await until(
+        () => document.activeElement === document.querySelector(sel),
+        1000,
+      );
+      if (!held) {
         return {
           ok: false,
           reason: "no initial focus",
           remounted: false,
           lostAt: -1,
           value: first.value,
+          activeTag: document.activeElement
+            ? (document.activeElement as HTMLElement).tagName
+            : "",
         };
       }
       const typed = "HelloFocus";
@@ -373,7 +385,19 @@ describe("文档页 E2E：/desktop/data-display/data-view（DataView 数据明�
       value: string;
       activeTag?: string;
     };
-    expect(r.ok).toBe(true);
+    if (!r.ok) {
+      throw new Error(
+        `focus not held: ${
+          JSON.stringify({
+            reason: r.reason,
+            remounted: r.remounted,
+            lostAt: r.lostAt,
+            value: r.value,
+            activeTag: r.activeTag,
+          })
+        }`,
+      );
+    }
     expect(r.remounted).toBe(false);
     expect(r.lostAt).toBe(-1);
     expect(r.value).toBe("HelloFocus");

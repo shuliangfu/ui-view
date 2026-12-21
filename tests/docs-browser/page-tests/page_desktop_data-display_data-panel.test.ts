@@ -3720,11 +3720,13 @@ const footerOrder = () => { const a = document.querySelector('[role="dialog"] [d
       const opened = await D.until(() => document.querySelector('[role="dialog"] [data-testid="dp-form"]'));
       if (!opened) return { ok: false, reason: "form not opened", remounted: false, lostAt: -1, value: "" };
       const sel = '[role="dialog"] [data-testid="dp-fld-name"] input';
+      await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res())));
       const first = document.querySelector(sel);
       if (!first) return { ok: false, reason: "missing name input", remounted: false, lostAt: -1, value: "" };
       first.focus();
-      if (document.activeElement !== first) {
-        return { ok: false, reason: "no initial focus", remounted: false, lostAt: -1, value: first.value };
+      const held = await D.until(() => document.activeElement === document.querySelector(sel));
+      if (!held) {
+        return { ok: false, reason: "no initial focus", remounted: false, lostAt: -1, value: first.value, activeTag: document.activeElement ? document.activeElement.tagName : "" };
       }
       const typed = "HelloFocus";
       let remounted = false;
@@ -3761,7 +3763,19 @@ const footerOrder = () => { const a = document.querySelector('[role="dialog"] [d
         activeTag: document.activeElement ? document.activeElement.tagName : "",
       };`,
     );
-    expect(r.ok).toBe(true);
+    if (!r.ok) {
+      throw new Error(
+        `focus not held: ${
+          JSON.stringify({
+            reason: r.reason,
+            remounted: r.remounted,
+            lostAt: r.lostAt,
+            value: r.value,
+            activeTag: r.activeTag,
+          })
+        }`,
+      );
+    }
     expect(r.remounted).toBe(false);
     expect(r.lostAt).toBe(-1);
     expect(r.value).toBe("HelloFocus");
