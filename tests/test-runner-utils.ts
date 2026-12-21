@@ -62,7 +62,13 @@ export function isCollectableTestPort(port: number): boolean {
  * 仅用 Node 内置 API 杀进程树，供 test-node.mjs 在不经 JSR 再导出时调用。
  */
 export type SequentialTestRunResult = {
-  results: { file: string; status: number | null }[];
+  results: {
+    file: string;
+    status: number | null;
+    stdout: string;
+    stderr: string;
+    error: string;
+  }[];
   failed: number;
   exitCode: number;
 };
@@ -77,7 +83,7 @@ export function runTestFilesSequentially(
   files: string[],
   options?: { cwd?: string; env?: NodeJS.ProcessEnv },
 ): SequentialTestRunResult {
-  const results: { file: string; status: number | null }[] = [];
+  const results: SequentialTestRunResult["results"] = [];
   let failed = 0;
   for (const file of files) {
     const r = spawnSync(command, [...prefixArgs, file], {
@@ -86,7 +92,13 @@ export function runTestFilesSequentially(
       encoding: "utf-8",
     });
     const status = r.status;
-    results.push({ file, status });
+    results.push({
+      file,
+      status,
+      stdout: r.stdout ?? "",
+      stderr: r.stderr ?? "",
+      error: r.error ? String(r.error) : "",
+    });
     if (status !== 0) failed++;
   }
   return { results, failed, exitCode: failed > 0 ? 1 : 0 };

@@ -2424,7 +2424,8 @@ export function uiViewTailwindPlugin(
       try {
         const files: string[] = [];
         for (const rel of scanDirs) {
-          const scanDirAbs = join(root, rel);
+          // join(cwd, "C:/...") 在 Windows 上会得到 "cwd/C:/..."，扫描目录因此不存在。
+          const scanDirAbs = resolvePathAgainstBase(root, rel);
           try {
             await collectTsTsx(scanDirAbs, scanDirAbs, files);
           } catch (e) {

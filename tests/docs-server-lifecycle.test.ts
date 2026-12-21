@@ -238,19 +238,27 @@ Deno.test("fail", () => { throw new Error("intentional fixture failure"); });
 `,
     );
     const deno = IS_DENO ? execPath() : "deno";
+    // 夹具在临时目录，不能继承仓库 deno.json：Node CI 先 npm install，
+    // Windows 上 deno 再按 nodeModulesDir=auto 碰 node_modules 会直接退出 1。
     const result = runTestFilesSequentially(
       deno,
-      ["test", "-A", "--no-check"],
+      ["test", "-A", "--no-check", "--no-config", "--node-modules-dir=none"],
       [
         passFile,
         failFile,
       ],
       {
+        cwd: dir,
         env: { ...process.env, MARKER: marker },
       },
     );
     expect(result.results.length).toBe(2);
-    expect(result.results[0]!.status).toBe(0);
+    const passRun = result.results[0]!;
+    if (passRun.status !== 0) {
+      throw new Error(
+        `pass fixture exited ${passRun.status} ${passRun.error}\nstdout:\n${passRun.stdout}\nstderr:\n${passRun.stderr}`,
+      );
+    }
     expect(result.results[1]!.status).not.toBe(0);
     expect(result.failed).toBe(1);
     expect(result.exitCode).toBe(1);

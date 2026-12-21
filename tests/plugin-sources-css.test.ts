@@ -193,6 +193,33 @@ describe("uiViewTailwindPlugin onInit 写入时机", () => {
     }
   });
 
+  it("绝对 scanPath 不会被拼到 cwd 前面", async () => {
+    const root = await makeTempDir({ prefix: "ui-view-sources-abs-" });
+    const scanDir = join(root, "app");
+    await mkdir(scanDir, { recursive: true });
+    await writeTextFile(
+      join(scanDir, "page.tsx"),
+      `import { Button } from "@dreamer/ui-view/basic";\nexport const Page = () => <Button>ok</Button>;\n`,
+    );
+    const outputPath = join(root, "assets", "ui-view-sources.css");
+    const plugin = uiViewTailwindPlugin({
+      outputPath,
+      scanPath: scanDir,
+      packageRoot: UI_VIEW_ROOT,
+    });
+    try {
+      await withRuntimeEnv("dev", async () => {
+        await plugin.onInit?.(stubContainer() as never);
+      });
+      expect(existsSync(outputPath)).toBe(true);
+      const css = await readTextFile(outputPath);
+      expect(css.includes("@source")).toBe(true);
+      expect(css.includes("Button.tsx")).toBe(true);
+    } finally {
+      await remove(root, { recursive: true });
+    }
+  });
+
   it("RUNTIME_ENV=build 仍写入 @source 清单", async () => {
     const fx = await makeFixture();
     try {
