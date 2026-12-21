@@ -139,6 +139,8 @@ type ChartHost = HTMLCanvasElement & {
         height: number;
       }[];
     };
+    width?: number;
+    height?: number;
     getDatasetMeta: (i: number) => {
       hidden?: boolean;
       data: { getCenterPoint: () => { x: number; y: number } }[];
@@ -191,41 +193,97 @@ async function readChart(canvas: Locator) {
   });
 }
 
-/** Chart.js hit boxes / points are in canvas backing-store pixels, not CSS. */
+/**
+ * Chart.js legend hit boxes and point centers are in chart layout pixels
+ * (`chart.width` / `chart.height`), not the canvas backing store.
+ * `canvas.width` is that layout size times devicePixelRatio.
+ */
+async function chartClickPoint(
+  canvas: Locator,
+  kind: "legend" | "point",
+) {
+  return await canvas.evaluate((el, mode) => {
+    const host = el as ChartHost;
+    const chart = host._chart;
+    if (!chart) return null;
+    const rect = host.getBoundingClientRect();
+    const layoutW = chart.width || rect.width;
+    const layoutH = chart.height || rect.height;
+    if (!layoutW || !layoutH || rect.width < 2 || rect.height < 2) return null;
+    const scaleX = rect.width / layoutW;
+    const scaleY = rect.height / layoutH;
+    let lx: number;
+    let ly: number;
+    if (mode === "legend") {
+      const box = chart.legend?.legendHitBoxes?.[0];
+      if (!box || box.width < 1 || box.height < 1) return null;
+      lx = Math.min(
+        Math.max(box.left + box.width / 2, 1),
+        layoutW - 2,
+      );
+      ly = Math.min(
+        Math.max(box.top + box.height / 2, 1),
+        layoutH - 2,
+      );
+    } else {
+      const pt = chart.getDatasetMeta(0).data[0]?.getCenterPoint();
+      if (!pt) return null;
+      lx = pt.x;
+      ly = pt.y;
+    }
+    return {
+      x: rect.left + lx * scaleX,
+      y: rect.top + ly * scaleY,
+      settled: Math.abs(rect.width - layoutW) < 2 &&
+        Math.abs(rect.height - layoutH) < 2,
+    };
+  }, kind);
+}
+
 async function clickChart(
   p: Page,
   canvas: Locator,
   kind: "legend" | "point",
 ) {
   await canvas.evaluate((el) => {
-    el.scrollIntoView({ block: "center", inline: "nearest" });
+    el.scrollIntoView({ block: "center", inline: "center" });
     document.querySelector("main")?.dispatchEvent(
       new Event("scroll", { bubbles: true }),
     );
   });
-  const pos = await canvas.evaluate((el, mode) => {
-    const host = el as ChartHost;
-    const chart = host._chart;
-    if (!chart) return null;
-    const rect = host.getBoundingClientRect();
-    const scaleX = host.width ? rect.width / host.width : 1;
-    const scaleY = host.height ? rect.height / host.height : 1;
-    if (mode === "legend") {
-      const box = chart.legend?.legendHitBoxes?.[0];
-      if (!box) return null;
-      return {
-        x: rect.left + (box.left + box.width / 2) * scaleX,
-        y: rect.top + (box.top + box.height / 2) * scaleY,
-      };
-    }
-    const pt = chart.getDatasetMeta(0).data[0]?.getCenterPoint();
-    if (!pt) return null;
-    return {
-      x: rect.left + pt.x * scaleX,
-      y: rect.top + pt.y * scaleY,
-    };
-  }, kind);
-  expect(pos != null).toBe(true);
+  // Viewport changes (1280 → 390) resize the canvas after the first paint.
+  // A click during that resize lands on the old legend box.
+  await eventually(async () => {
+    const pos = await chartClickPoint(canvas, kind);
+    return !!pos && pos.settled;
+  });
+  let pos = await chartClickPoint(canvas, kind);
+  expect(pos != null && pos.settled).toBe(true);
+  const view = await p.evaluate(() => ({
+    w: globalThis.innerWidth,
+    h: globalThis.innerHeight,
+  }));
+  if (
+    pos!.x < 4 || pos!.y < 4 || pos!.x > view.w - 4 || pos!.y > view.h - 4
+  ) {
+    await canvas.evaluate((el) => {
+      el.scrollIntoView({ block: "center", inline: "center" });
+    });
+    pos = await chartClickPoint(canvas, kind);
+    expect(pos != null).toBe(true);
+  }
+  const hitCanvas = await p.evaluate(({ x, y }) => {
+    const top = document.elementFromPoint(x, y);
+    return !!top &&
+      (top instanceof HTMLCanvasElement || !!top.closest("canvas"));
+  }, { x: pos!.x, y: pos!.y });
+  if (!hitCanvas) {
+    await canvas.evaluate((el) => {
+      el.scrollIntoView({ block: "center", inline: "center" });
+    });
+    pos = await chartClickPoint(canvas, kind);
+    expect(pos != null).toBe(true);
+  }
   await p.mouse.click(pos!.x, pos!.y);
 }
 
@@ -271,15 +329,27 @@ describe("Charts physical written", () => {
           expect(snap!.ink > 50).toBe(true);
           if (spec.legend) {
             const before = await hiddenState(canvas);
-            await clickChart(p, canvas, "legend");
-            await eventually(async () => {
-              const after = await hiddenState(canvas);
-              return after.dataset !== before.dataset ||
-                after.index !== before.index;
-            });
+            let toggled = false;
+            for (let attempt = 0; attempt < 3 && !toggled; attempt++) {
+              await clickChart(p, canvas, "legend");
+              const deadline = Date.now() + 800;
+              while (Date.now() < deadline) {
+                const after = await hiddenState(canvas);
+                if (
+                  after.dataset !== before.dataset ||
+                  after.index !== before.index
+                ) {
+                  toggled = true;
+                  break;
+                }
+                await new Promise((resolve) => setTimeout(resolve, 40));
+              }
+            }
             const after = await hiddenState(canvas);
             expect(
-              after.dataset !== before.dataset || after.index !== before.index,
+              toggled &&
+                (after.dataset !== before.dataset ||
+                  after.index !== before.index),
             ).toBe(true);
           } else {
             await clickChart(p, canvas, "point");

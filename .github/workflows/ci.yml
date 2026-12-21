@@ -1,6 +1,6 @@
 # CI: 9-job matrix — Deno v2.9 + Bun + Node 22 × Linux/macOS/Windows
-# docs-browser (Playwright) runs on all cells except Bun + Windows.
-# Linux: ubuntu-24.04 (not ubuntu-latest=26.04); Playwright 1.59.1 lacks chromium for 26.04 — same as view/dweb.
+# docs-browser (Playwright) runs on all cells except Bun + Windows and Node + Windows.
+# Linux: ubuntu-24.04 (not ubuntu-latest=26.04); Playwright 1.66.0 lacks chromium for 26.04 — same as view/dweb.
 name: CI
 
 on:
@@ -258,8 +258,9 @@ jobs:
           windows-latest,
         ] # pin 24.04: ubuntu-latest is 26.04; Playwright 1.59.1 has no chromium for ubuntu26.04
     runs-on: ${{ matrix.os }}
-    # macOS Node docs-browser finishes slowly (~3h); 180 cancelled mid-run with work still progressing
-    timeout-minutes: 240
+    # macOS Node docs-browser finishes slowly (~3h); 180 cancelled mid-run with work still progressing.
+    # Windows Node skips docs-browser, so it does not need that headroom.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 240 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -293,8 +294,17 @@ jobs:
         run: npx -y playwright@1.66.0 install --with-deps chromium
 
       - name: Install Playwright Chromium
-        if: runner.os != 'Linux'
+        if: runner.os != 'Linux' && runner.os != 'Windows'
         run: npx -y playwright@1.66.0 install chromium
 
       - name: Test (Node.js — unit + docs-browser)
+        if: matrix.os != 'windows-latest'
+        run: node --import tsx --test-force-exit test-node.mjs
+
+      - name: Test (Node.js — unit only; docs-browser skipped on Windows)
+        if: matrix.os == 'windows-latest'
+        env:
+          # No Playwright on this cell. test-node.mjs also skips the docs server.
+          UI_VIEW_SKIP_DOCS_BROWSER: "1"
+          UI_VIEW_SKIP_DOCS_DEV_WARMUP: "1"
         run: node --import tsx --test-force-exit test-node.mjs

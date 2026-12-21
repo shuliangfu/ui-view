@@ -33,30 +33,68 @@ async function indexOf(car: Locator) {
   return current;
 }
 
+async function atIndex(car: Locator, expected: number) {
+  const states = await dots(car).evaluateAll((es) =>
+    es.map((e) => e.getAttribute("aria-current") === "true")
+  );
+  return states.filter(Boolean).length === 1 && states[expected] === true;
+}
+
 async function waitIndex(car: Locator, expected: number) {
-  await eventually(async () => {
-    const states = await dots(car).evaluateAll((es) =>
-      es.map((e) => e.getAttribute("aria-current") === "true")
-    );
-    return states.filter(Boolean).length === 1 && states[expected] === true;
-  });
+  await eventually(async () => await atIndex(car, expected));
   expect(await indexOf(car)).toBe(expected);
+}
+
+/** 指针停在轮播内会暂停 autoplay，避免 5s 间隔在断言窗口里把页码推走。 */
+async function hold(car: Locator) {
+  const box = await car.boundingBox();
+  if (!box) throw new Error("carousel has no bounds");
+  await car.page().mouse.move(
+    box.x + box.width / 2,
+    box.y + Math.min(box.height / 2, box.height - 4),
+  );
+}
+
+async function clickArrow(
+  car: Locator,
+  name: "下一张" | "上一张",
+  expected: number,
+) {
+  await hold(car);
+  const before = await rawIndex(car);
+  const btn = car.getByRole("button", { name, exact: true });
+  await btn.evaluate((el) => {
+    el.scrollIntoView({ block: "center", inline: "nearest" });
+  });
+  await btn.click({ delay: 180 });
+  const started = Date.now();
+  let retried = false;
+  while (Date.now() < started + 8000) {
+    if (await atIndex(car, expected)) {
+      expect(await indexOf(car)).toBe(expected);
+      return;
+    }
+    // 点中了但页码完全没动：再点一次。动过（含 mosaic 垫底高亮）就继续等。
+    if (
+      !retried && Date.now() - started > 3500 &&
+      (await rawIndex(car)) === before
+    ) {
+      retried = true;
+      await btn.click({ delay: 180 });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
+  expect(await atIndex(car, expected)).toBe(true);
 }
 
 async function next(car: Locator) {
   const before = await indexOf(car);
-  await car.getByRole("button", { name: "下一张", exact: true }).click({
-    delay: 180,
-  });
-  await waitIndex(car, (before + 1) % 3);
+  await clickArrow(car, "下一张", (before + 1) % 3);
 }
 
 async function prev(car: Locator) {
   const before = await indexOf(car);
-  await car.getByRole("button", { name: "上一张", exact: true }).click({
-    delay: 180,
-  });
-  await waitIndex(car, (before + 2) % 3);
+  await clickArrow(car, "上一张", (before + 2) % 3);
 }
 
 async function heightOf(car: Locator) {

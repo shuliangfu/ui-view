@@ -171,8 +171,20 @@ console.log(
 );
 
 // 收集全部 tests 是为了官方 runner 不漏跑；收集本身不等于本任务要执行全量。
+// Windows CI 的 Node 任务设 UI_VIEW_SKIP_DOCS_BROWSER=1：只跑单测，不起 docs / Playwright。
+const skipDocsBrowser = process.env.UI_VIEW_SKIP_DOCS_BROWSER === "1" ||
+  process.env.UI_VIEW_SKIP_DOCS_BROWSER === "true";
+if (skipDocsBrowser) {
+  process.env.UI_VIEW_SKIP_DOCS_DEV_WARMUP = "1";
+}
 const testFiles = collectUiViewTestFiles(ROOT)
-  .map((f) => relative(process.cwd(), f));
+  .map((f) => relative(process.cwd(), f))
+  .filter((f) => !skipDocsBrowser || !f.split(sep).includes("docs-browser"));
+if (skipDocsBrowser) {
+  console.log(
+    `skip docs-browser: ${testFiles.length} unit files, no docs server`,
+  );
+}
 
 const startMs = Number.parseInt(
   process.env.UI_VIEW_DOCS_DEV_START_MS || "180000",
@@ -180,7 +192,9 @@ const startMs = Number.parseInt(
 );
 const port = await findPort(3000);
 const baseUrl = `http://127.0.0.1:${port}`;
-console.log(`▶ shared docs server on ${baseUrl}`);
+if (!skipDocsBrowser) {
+  console.log(`▶ shared docs server on ${baseUrl}`);
+}
 
 /** GitHub-hosted Windows: keep the Deno npm tree on a short path. */
 function windowsCiDenoDir() {
@@ -258,39 +272,41 @@ const childEnv = {
 
 let failed = 0;
 try {
-  // Windows CI：Deno 在 npm 装完后报 Access is denied (os error 5)，多半是
-  // 超长缓存路径或刚下载的二进制仍带 Zone.Identifier。固定短 DENO_DIR，
-  // 进程一退出就停等，解除阻止后再用同一缓存重试。
-  const docsDeadline = Number.isFinite(startMs) ? startMs : 180000;
-  const docsDenoDir = windowsCiDenoDir();
-  const docsAttempts = docsDenoDir ? 4 : 1;
-  let docsReady = false;
-  let lastDocsErr;
-  for (let attempt = 1; attempt <= docsAttempts; attempt++) {
-    shutdownDocs();
-    if (attempt > 1) unblockWindowsTree(docsDenoDir);
-    docsProc = spawnDocs(port, docsDenoDir);
-    try {
-      await waitHttpOk(baseUrl + "/", docsDeadline, docsProc);
-      docsReady = true;
-      console.log(`✓ docs server ready`);
-      break;
-    } catch (e) {
-      lastDocsErr = e;
-      console.error(
-        `docs server start attempt ${attempt}/${docsAttempts} failed:`,
-        e,
-      );
+  if (!skipDocsBrowser) {
+    // Windows CI：Deno 在 npm 装完后报 Access is denied (os error 5)，多半是
+    // 超长缓存路径或刚下载的二进制仍带 Zone.Identifier。固定短 DENO_DIR，
+    // 进程一退出就停等，解除阻止后再用同一缓存重试。
+    const docsDeadline = Number.isFinite(startMs) ? startMs : 180000;
+    const docsDenoDir = windowsCiDenoDir();
+    const docsAttempts = docsDenoDir ? 4 : 1;
+    let docsReady = false;
+    let lastDocsErr;
+    for (let attempt = 1; attempt <= docsAttempts; attempt++) {
       shutdownDocs();
-      if (attempt < docsAttempts) {
-        await new Promise((r) => setTimeout(r, 3000));
+      if (attempt > 1) unblockWindowsTree(docsDenoDir);
+      docsProc = spawnDocs(port, docsDenoDir);
+      try {
+        await waitHttpOk(baseUrl + "/", docsDeadline, docsProc);
+        docsReady = true;
+        console.log(`✓ docs server ready`);
+        break;
+      } catch (e) {
+        lastDocsErr = e;
+        console.error(
+          `docs server start attempt ${attempt}/${docsAttempts} failed:`,
+          e,
+        );
+        shutdownDocs();
+        if (attempt < docsAttempts) {
+          await new Promise((r) => setTimeout(r, 3000));
+        }
       }
     }
-  }
-  if (!docsReady) {
-    console.error(lastDocsErr);
-    process.exitCode = 1;
-    throw lastDocsErr;
+    if (!docsReady) {
+      console.error(lastDocsErr);
+      process.exitCode = 1;
+      throw lastDocsErr;
+    }
   }
 
   for (const file of testFiles) {

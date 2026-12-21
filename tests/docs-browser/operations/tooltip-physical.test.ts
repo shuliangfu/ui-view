@@ -297,10 +297,13 @@ describe("Tooltip physical", () => {
       await trigger.hover();
       await visible(panel);
       await geometry(trigger, panel, "top");
+      // 先记下触发器位置再移出。locator.hover() 会滚动，耗时可能超过剩余的 200ms 关闭延迟。
+      const back = await trigger.boundingBox();
+      if (!back) throw new Error("Tooltip trigger has no bounds");
       await page.mouse.move(2, 2);
-      await page.waitForTimeout(80);
+      await page.waitForTimeout(40);
       expect(await panel.isVisible()).toBe(true);
-      await trigger.hover();
+      await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
       await page.waitForTimeout(250);
       expect(await panel.isVisible()).toBe(true);
       await page.mouse.move(2, 2);

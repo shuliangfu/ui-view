@@ -75,14 +75,33 @@ async function openOne(
   const no = pop.getByRole("button", { name: "取消", exact: true });
   expect(await yes.getAttribute("data-variant")).toBe(variant);
   expect(await pop.getByRole("button").count()).toBe(2);
-  // Portal + rAF 定位未完成时，Bun/mac 上偶发读到错位的 boundingBox；等脚钮水平对齐后再断言。
-  await eventually(async () => {
-    const yb = await yes.boundingBox();
-    const nb = await no.boundingBox();
-    return !!yb && !!nb && yb.x < nb.x && Math.abs(yb.y - nb.y) <= 1.5;
-  });
-  expect((await boxOf(yes)).x).toBeLessThan((await boxOf(no)).x);
-  near((await boxOf(yes)).y, (await boxOf(no)).y);
+  // 两次 boundingBox 跨过 portal 的 rAF 重定位时，y 会差出几百像素。同一帧里读两个按钮。
+  const readPair = async () =>
+    await pop.evaluate((el, names) => {
+      const buttons = [...el.querySelectorAll("button")];
+      const labeled = (name: string) =>
+        buttons.find((b) => (b.textContent ?? "").trim() === name);
+      const yb = labeled(names.ok);
+      const nb = labeled(names.cancel);
+      if (!yb || !nb) return null;
+      const y = yb.getBoundingClientRect();
+      const n = nb.getBoundingClientRect();
+      return { yx: y.x, yy: y.y, nx: n.x, ny: n.y };
+    }, { ok, cancel: "取消" });
+  const deadline = Date.now() + 4000;
+  let snap: { yx: number; yy: number; nx: number; ny: number } | null = null;
+  while (Date.now() < deadline) {
+    const pair = await readPair();
+    if (pair && pair.yx < pair.nx && Math.abs(pair.yy - pair.ny) <= 1.5) {
+      snap = pair;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
+  const aligned = snap ?? await readPair();
+  expect(aligned != null).toBe(true);
+  expect(aligned!.yx).toBeLessThan(aligned!.nx);
+  near(aligned!.yy, aligned!.ny);
   await placed(button, pop, prefix);
   return { button, pop, yes, no };
 }
