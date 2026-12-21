@@ -1593,8 +1593,8 @@ const COMPONENT_PATHS: Record<string, string[]> = {
   ],
   "ChartScatter": [
     "src/shared/charts/ChartScatter.tsx",
-    "src/shared/charts/ChartBase.tsx",
-    "src/shared/charts/types.ts",
+    "src/shared/charts/geo-project.ts",
+    "src/shared/charts/geo-map-source.ts",
   ],
   "ConfigProvider": [
     "src/shared/config-provider/ConfigProvider.tsx",

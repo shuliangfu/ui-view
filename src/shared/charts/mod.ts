@@ -1,6 +1,7 @@
 /**
  * Charts 图表组件
- * 基于 Chart.js，提供 ChartLine / ChartBar / ChartPie / ChartDoughnut / ChartRadar / ChartPolarArea / ChartBubble / ChartScatter。
+ * ChartLine / ChartBar / ChartPie / ChartDoughnut / ChartRadar / ChartPolarArea / ChartBubble 基于 Chart.js。
+ * ChartScatter 是 SVG 地理散点图，地图按需从 CDN 加载。
  * 各组件直接返回 VNode（与 @dreamer/view 及 shared/basic 约定一致）。
  */
 
@@ -26,4 +27,20 @@ export type { ChartPolarAreaProps } from "./ChartPolarArea.tsx";
 export { ChartBubble } from "./ChartBubble.tsx";
 export type { ChartBubbleProps } from "./ChartBubble.tsx";
 export { ChartScatter } from "./ChartScatter.tsx";
-export type { ChartScatterProps } from "./ChartScatter.tsx";
+export type {
+  ChartScatterProps,
+  GeoDrill,
+  GeoFeatureCollection,
+  GeoLevel,
+  GeoLoadRequest,
+  GeoScatterPoint,
+  RegionEntry,
+} from "./ChartScatter.tsx";
+export {
+  childEntries,
+  countryEntries,
+  defaultLoadMap,
+  geoDataPath,
+  loadMapFrom,
+  subregionRows,
+} from "./ChartScatter.tsx";

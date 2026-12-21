@@ -241,7 +241,7 @@ const DATA_DISPLAY_SUBMENU = [
   { path: "/desktop/data-display/cell", label: "Cell", desc: "单元格" },
 ] as const;
 
-/** 图表下的二级子菜单，对应路由 /charts/xxx，基于 Chart.js */
+/** 图表二级菜单。ChartLine 到 ChartBubble 为 Chart.js；ChartScatter 为地理散点图。 */
 const CHARTS_SUBMENU = [
   { path: "/desktop/charts/line", label: "ChartLine", desc: "折线图" },
   { path: "/desktop/charts/bar", label: "ChartBar", desc: "柱状图" },
@@ -254,7 +254,7 @@ const CHARTS_SUBMENU = [
     desc: "极区图",
   },
   { path: "/desktop/charts/bubble", label: "ChartBubble", desc: "气泡图" },
-  { path: "/desktop/charts/scatter", label: "ChartScatter", desc: "散点图" },
+  { path: "/desktop/charts/scatter", label: "ChartScatter", desc: "散点地图" },
 ] as const;
 
 /** 其它下的二级子菜单，对应路由 /other/xxx */

@@ -382,7 +382,8 @@ Select、MultiSelect、Cascader、TreeSelect、DatePicker、DateTimePicker、Tim
 ### 📈 图表
 
 基于
-Chart.js：ChartLine、ChartBar、ChartPie、ChartDoughnut、ChartRadar、ChartPolarArea、ChartBubble、ChartScatter。
+Chart.js：ChartLine、ChartBar、ChartPie、ChartDoughnut、ChartRadar、ChartPolarArea、ChartBubble。ChartScatter
+是 SVG 地理散点图（世界 / 国家 / 省），不用 Chart.js。
 
 请从 `@dreamer/ui-view/charts` 或 `@dreamer/ui-view/mobile/charts`
 导入，不要从根入口 / `mobile` 聚合 barrel 导入（避免未用图表的应用打进

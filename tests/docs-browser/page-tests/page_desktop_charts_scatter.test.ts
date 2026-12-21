@@ -67,19 +67,19 @@ describe("文档页 E2E：/desktop/charts/scatter（ChartScatter 散点图）", 
   }, DOCS_BROWSER_CONFIG);
 
   /**
-   * UI·图表 canvas 可见有尺寸。
+   * UI·地理散点图 SVG 可见有尺寸。地图数据异步加载，外壳 SVG 先在。
    */
-  it("UI·图表 canvas 可见", async (t) => {
+  it("UI·散点地图 svg 可见", async (t) => {
     if (!t?.browser?.goto) return;
     await sharedEnv.goto(t, DOC_PATH);
     await sharedEnv.waitDocMainReady(t);
     await sharedEnv.delay(250);
     const got = await t.browser.evaluate(() => {
-      const canvases = Array.from(
-        document.querySelectorAll("main canvas"),
-      ) as HTMLCanvasElement[];
-      const boxes = canvases.map((c) => {
-        const r = c.getBoundingClientRect();
+      const nodes = Array.from(
+        document.querySelectorAll("main svg[data-dreamer-geo-scatter]"),
+      ) as SVGSVGElement[];
+      const boxes = nodes.map((node) => {
+        const r = node.getBoundingClientRect();
         return { w: r.width, h: r.height };
       });
       const ok = boxes.some((b) => b.w >= 40 && b.h >= 40);

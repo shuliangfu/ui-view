@@ -109,7 +109,7 @@ export const RENDER_ONLY_DOC_SPECS: readonly RenderOnlyDocSpec[] = [
     label: "ChartScatter",
     patterns: [/ChartScatter|散点图/i],
     minMainLength: 80,
-    minCanvasesInMain: 1,
+    minSvgsInMain: 1,
   },
 ];
 

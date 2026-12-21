@@ -1,4 +1,4 @@
-/** WRITTEN-UNRUN. Eight live Chart.js examples: canvas ink, data, and a physical legend or element click. */
+/** WRITTEN-UNRUN. Seven live Chart.js examples: canvas ink, data, and a physical legend or element click. */
 import { describe, expect, it } from "@dreamer/test";
 import type { Locator, Page } from "npm:playwright@1.59.1";
 import { DOCS_BROWSER_CONFIG } from "../helpers.ts";
@@ -91,34 +91,6 @@ const SPECS: ChartSpec[] = [
     datasets: [
       { label: "系列 A", data: [65, 59, 90, 81, 56, 55] },
       { label: "系列 B", data: [28, 48, 40, 19, 96, 27] },
-    ],
-    legend: true,
-  },
-  {
-    route: "/desktop/charts/scatter",
-    title: "多系列",
-    type: "scatter",
-    labels: null,
-    datasets: [
-      {
-        label: "系列 A",
-        data: [
-          { x: 10, y: 20 },
-          { x: 25, y: 35 },
-          { x: 40, y: 15 },
-          { x: 55, y: 45 },
-          { x: 70, y: 30 },
-        ],
-      },
-      {
-        label: "系列 B",
-        data: [
-          { x: 15, y: 40 },
-          { x: 35, y: 25 },
-          { x: 50, y: 50 },
-          { x: 65, y: 10 },
-        ],
-      },
     ],
     legend: true,
   },

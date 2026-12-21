@@ -11,6 +11,7 @@ const SKIP_DIRS = new Set([
   ".local-unit-logs",
   "coverage",
   "deno-cache",
+  "geo",
 ]);
 
 export async function stripAppleDoubleJunk(roots: string[]): Promise<string[]> {

@@ -35,6 +35,9 @@ tests/output/
 .snapshots/
 coverage/
 
+# 散点地图离线包，由 docs/scripts/fetch-geo-data.ts 生成
+docs/src/assets/geo/
+
 # Local browser logs
 .local-browser-logs
 .local-unit-logs

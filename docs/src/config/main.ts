@@ -177,7 +177,7 @@ const config: AppConfig = {
       "style-src 'self' 'unsafe-inline'; " +
       "img-src 'self' data: blob: https:; " +
       "font-src 'self' data:; " +
-      "connect-src 'self' ws: wss:; " +
+      "connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://geo.datav.aliyun.com https://www.geoboundaries.org; " +
       "frame-ancestors 'self'; " +
       "base-uri 'self'; " +
       "form-action 'self'; " +
