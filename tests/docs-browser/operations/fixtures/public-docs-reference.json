@@ -1400,13 +1400,14 @@
     {
       "route": "/desktop/charts/scatter",
       "source": "docs/src/routes/desktop/charts/scatter.tsx",
-      "h1": "ChartScatter 散点图",
+      "h1": "ChartScatter 散点地图",
       "examples": [
-        "多系列"
+        "世界 / 中国 / 广东"
       ],
       "codes": [
-        "import { ChartScatter } from \"@dreamer/ui-view/charts\";\n\nconst data = { datasets: [{ label: \"系列 A\", data: [{ x: 10, y: 20 }, ...], backgroundColor: \"...\", borderColor: \"...\" }] };\n<ChartScatter\n  data={data}\n  options={options}\n  class=\"w-full h-64\"\n/>",
-        "<ChartScatter\n  data={sampleData}\n  options={options}\n  class=\"w-full h-64\"\n/>"
+        "import { createSignal } from \"@dreamer/view\";\nimport { ChartScatter } from \"@dreamer/ui-view/charts\";\n\nconst level = createSignal(\"world\");\nconst regionId = createSignal(\"\");\nconst regionName = createSignal(\"世界\");\n\n<ChartScatter\n  mapDataUrl=\"/assets/geo\"\n  level={level}\n  regionId={regionId}\n  regionName={regionName}\n  points={points}\n  class=\"h-[480px] w-full\"\n  onDrill={(v) => {\n    level.value = v.level;\n    regionId.value = v.regionId;\n    regionName.value = v.name;\n  }}\n/>",
+        "<button type=\"button\" onClick={() => open(\"world\", \"\", \"世界\")}>世界</button>\n<button type=\"button\" onClick={() => open(\"country\", \"100000\", \"中国\")}>中国</button>\n<button type=\"button\" onClick={() => open(\"province\", \"440000\", \"广东\")}>广东</button>\n<ChartScatter\n  level={level}\n  regionId={regionId}\n  regionName={regionName}\n  points={points}\n  onDrill={(v) => open(v.level, v.regionId, v.name)}\n/>",
+        "<ChartScatter mapDataUrl=\"https://example.com/geo\" />"
       ],
       "api": [
         {
@@ -1418,16 +1419,52 @@
           ],
           "rows": [
             [
-              "data",
-              "ChartData<\"scatter\">",
-              "-",
-              "Chart.js 散点图 data（data 为 {x, y}[]）"
+              "points",
+              "GeoScatterPoint[] | Signal",
+              "[]",
+              "经纬度点。不在当前区域面内的不画。value 映射半径"
             ],
             [
-              "options",
-              "ChartOptions<\"scatter\">",
-              "{}",
-              "Chart.js options"
+              "level",
+              "\"world\" | \"country\" | \"province\" | \"city\" | \"county\" | Signal",
+              "world",
+              "显示层级。与 regionId 传 Signal 时受控"
+            ],
+            [
+              "regionId",
+              "string | Signal",
+              "\"\"",
+              "世界用空串。国家、省、市和市的下一级 id 见下方对照表，点开后复制"
+            ],
+            [
+              "regionName",
+              "string | Signal",
+              "世界",
+              "面包屑上的名字"
+            ],
+            [
+              "mapDataUrl",
+              "string",
+              "CDN",
+              "改从自己的网站读地图。目录结构和本站 /assets/geo 相同，例如 https://example.com/geo。不传则用 CDN"
+            ],
+            [
+              "loadMap",
+              "(req) => Promise<FeatureCollection>",
+              "-",
+              "完全替换加载过程。与 mapDataUrl 同时传时以 loadMap 为准"
+            ],
+            [
+              "onDrill",
+              "(drill) => void",
+              "-",
+              "点击国家、省、市或市的下一级时回调。市的下一级不再往下钻"
+            ],
+            [
+              "onPointClick",
+              "(point) => void",
+              "-",
+              "点击散点"
             ],
             [
               "class",
@@ -1436,16 +1473,10 @@
               "容器 class"
             ],
             [
-              "width",
-              "number",
-              "-",
-              "画布宽度"
-            ],
-            [
               "height",
               "number",
-              "-",
-              "画布高度"
+              "480",
+              "画布高度（像素）"
             ]
           ]
         }
