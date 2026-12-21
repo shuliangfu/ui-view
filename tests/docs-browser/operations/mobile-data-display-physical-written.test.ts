@@ -227,32 +227,41 @@ describe("Mobile data display physical written", () => {
           .toBe(
             true,
           );
-        // 先把示例滚进视口，再把内层 scrollTop 置 0：scrollIntoView 有时会带动内层滚动，
-        // 且可能在 evaluate 返回后仍被浏览器滚动锚定改回去，PullRefresh 在 scrollTop>8 时不武装。
-        await scroller.evaluate((el) => {
-          const node = el as HTMLElement;
-          node.scrollIntoView({ block: "center", inline: "nearest" });
-          node.scrollTop = 0;
-        });
+        // 宽屏时列表顶可能在固定顶栏下，或 scrollIntoView 之后滚动锚定把 scrollTop 拉回去。
+        // 只在 elementFromPoint 落在列表上、且 scrollTop≤8 时下拉，未收回第 20 条就再试。
         await eventually(async () => {
-          await scroller.evaluate((el) => {
-            (el as HTMLElement).scrollTop = 0;
+          const hit = await scroller.evaluate((el) => {
+            const node = el as HTMLElement;
+            const shell = node.closest(".pull-refresh") ?? node;
+            shell.scrollIntoView({ block: "center", inline: "nearest" });
+            node.scrollTop = 0;
+            const rect = node.getBoundingClientRect();
+            const x = rect.left + rect.width / 2;
+            const y = rect.top + Math.min(36, Math.max(16, rect.height / 5));
+            const target = document.elementFromPoint(x, y);
+            const onList = !!target &&
+              (node === target || node.contains(target) ||
+                (shell as HTMLElement).contains(target));
+            return { x, y, onList, scrollTop: node.scrollTop };
           });
-          return await scroller.evaluate((el) =>
-            (el as HTMLElement).scrollTop <= 8
-          );
+          if (!hit.onList || hit.scrollTop > 8) return false;
+          await p.mouse.move(hit.x, hit.y);
+          await p.mouse.down();
+          // 默认 pullDistance=headHeight=50。
+          await p.mouse.move(hit.x, hit.y + 90, { steps: 12 });
+          await p.mouse.up();
+          // onRefresh 先等 700ms 再重置为首屏。这段时间内不要再下拉。
+          const until = Date.now() + 900;
+          while (Date.now() < until) {
+            if (
+              await demo.getByText("条目 20", { exact: true }).count() === 0
+            ) {
+              return true;
+            }
+            await new Promise((r) => setTimeout(r, 40));
+          }
+          return false;
         });
-        const box = await scroller.boundingBox();
-        if (!box) throw new Error("scroll list box missing");
-        const x = box.x + box.width / 2;
-        await p.mouse.move(x, box.y + 12);
-        await p.mouse.down();
-        // 默认 pullDistance=headHeight=50；从顶部再下拉超过阈值即可。
-        await p.mouse.move(x, box.y + 12 + 80, { steps: 16 });
-        await p.mouse.up();
-        await eventually(async () =>
-          await demo.getByText("条目 20", { exact: true }).count() === 0
-        );
         expect(await demo.getByText("条目 1", { exact: true }).isVisible())
           .toBe(
             true,
