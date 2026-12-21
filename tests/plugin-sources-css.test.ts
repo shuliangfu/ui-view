@@ -71,19 +71,22 @@ async function withRuntimeEnv<T>(
 
 async function makeFixture(): Promise<{
   scanDir: string;
+  pageFile: string;
   outputPath: string;
   cleanup: () => Promise<void>;
 }> {
   const root = await makeTempDir({ prefix: "ui-view-sources-" });
   const scanDir = join(root, "app");
+  const pageFile = join(scanDir, "page.tsx");
   await mkdir(scanDir, { recursive: true });
   await writeTextFile(
-    join(scanDir, "page.tsx"),
+    pageFile,
     `import { Button } from "@dreamer/ui-view/basic";\nexport const Page = () => <Button>ok</Button>;\n`,
   );
-  // scanPath 按约定相对 cwd；runtime-adapter 1.x 的 join 不会把第二个绝对路径当作根
+  // 跨盘符时 relative() 会退回绝对路径。再 join(cwd, 那个路径) 在 Windows 上会变成 D:/repo/C:/...
   return {
     scanDir: relative(cwd(), scanDir),
+    pageFile,
     outputPath: join(root, "assets", "ui-view-sources.css"),
     cleanup: async () => {
       await remove(root, { recursive: true });
@@ -246,7 +249,7 @@ describe("uiViewTailwindPlugin 跟随内部相对导入", () => {
     const fx = await makeFixture();
     try {
       await writeTextFile(
-        join(cwd(), fx.scanDir, "page.tsx"),
+        fx.pageFile,
         `import { DataPanel } from "@dreamer/ui-view";\nexport const Page = () => <DataPanel title="t" columns={[]} />;\n`,
       );
       const plugin = uiViewTailwindPlugin({
