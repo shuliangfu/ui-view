@@ -1,3 +1,4 @@
+/** @jsxImportSource @dreamer/view */
 /**
  * 散点地图 regionId 对照表。
  * 先列出全部国家。点国家名或「查看」列出该国全部省 id，点省名或「查看」列出该省全部市 id，
@@ -5,6 +6,7 @@
  */
 
 import { createEffect, createSignal, getDocument } from "@dreamer/view";
+// 本文件在 docs/ 下。docs/package.json 会挡住 Node 解析 @dreamer/ui-view/charts，测试改走源码路径。
 import {
   childEntries,
   countryEntries,
@@ -14,7 +16,7 @@ import {
   type GeoLoadRequest,
   type RegionEntry,
   subregionRows,
-} from "@dreamer/ui-view/charts";
+} from "../../../src/shared/charts/ChartScatter.tsx";
 
 const BTN =
   "text-indigo-600 hover:underline disabled:cursor-default disabled:text-slate-400 disabled:no-underline dark:text-indigo-300";

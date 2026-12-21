@@ -567,7 +567,8 @@ export function ChartScatter(props: ChartScatterProps): JSXRenderable {
     region: NonNullable<ReturnType<typeof drawn>>["regions"][number],
     ev: MouseEvent,
   ) {
-    if (eatClick) {
+    // happy-dom 会在 pointerup 监听之前先发出 click。拖过阈值时 moved 已经是真，这次点击不能下钻。
+    if (eatClick || drag.moved) {
       eatClick = false;
       ev.stopPropagation();
       return;
@@ -577,7 +578,7 @@ export function ChartScatter(props: ChartScatterProps): JSXRenderable {
 
   function clickPoint(dot: PlacedDot, ev: MouseEvent) {
     ev.stopPropagation();
-    if (eatClick) {
+    if (eatClick || drag.moved) {
       eatClick = false;
       return;
     }
