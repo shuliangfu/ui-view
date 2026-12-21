@@ -143,7 +143,13 @@ type ChartHost = HTMLCanvasElement & {
     height?: number;
     getDatasetMeta: (i: number) => {
       hidden?: boolean;
-      data: { getCenterPoint: () => { x: number; y: number } }[];
+      data: {
+        getCenterPoint: (final?: boolean) => { x: number; y: number };
+        getProps?: (
+          props: string[],
+          final?: boolean,
+        ) => { x: number; y: number; width?: number; height?: number };
+      }[];
     };
     getDataVisibility: (i: number) => boolean;
     getActiveElements: () => unknown[];
@@ -214,6 +220,8 @@ async function chartClickPoint(
     const scaleY = rect.height / layoutH;
     let lx: number;
     let ly: number;
+    // 柱子从 0 长到最终高度时，getCenterPoint 已是终点，点上去会落在还没画出来的区域。
+    let drawn = true;
     if (mode === "legend") {
       const box = chart.legend?.legendHitBoxes?.[0];
       if (!box || box.width < 1 || box.height < 1) return null;
@@ -226,8 +234,23 @@ async function chartClickPoint(
         layoutH - 2,
       );
     } else {
-      const pt = chart.getDatasetMeta(0).data[0]?.getCenterPoint();
-      if (!pt) return null;
+      const bar = chart.getDatasetMeta(0).data[0];
+      if (!bar?.getCenterPoint) return null;
+      const pt = bar.getCenterPoint();
+      const finPt = bar.getCenterPoint(true);
+      const cur = bar.getProps
+        ? bar.getProps(["width", "height"], false)
+        : { width: 0, height: 0 };
+      const fin = bar.getProps ? bar.getProps(["width", "height"], true) : cur;
+      const close = (a?: number, b?: number) =>
+        Math.abs((a ?? 0) - (b ?? 0)) < 1.5;
+      const extent = Math.max(
+        Math.abs(fin.width ?? 0),
+        Math.abs(fin.height ?? 0),
+      );
+      drawn = close(pt.x, finPt.x) && close(pt.y, finPt.y) &&
+        close(cur.width, fin.width) && close(cur.height, fin.height) &&
+        (extent < 1 || extent > 2);
       lx = pt.x;
       ly = pt.y;
     }
@@ -235,7 +258,7 @@ async function chartClickPoint(
       x: rect.left + lx * scaleX,
       y: rect.top + ly * scaleY,
       settled: Math.abs(rect.width - layoutW) < 2 &&
-        Math.abs(rect.height - layoutH) < 2,
+        Math.abs(rect.height - layoutH) < 2 && drawn,
     };
   }, kind);
 }
@@ -352,11 +375,19 @@ describe("Charts physical written", () => {
                   after.index !== before.index),
             ).toBe(true);
           } else {
-            await clickChart(p, canvas, "point");
-            await eventually(async () =>
-              (await hiddenState(canvas)).active > 0
-            );
-            expect((await hiddenState(canvas)).active > 0).toBe(true);
+            let hit = false;
+            for (let attempt = 0; attempt < 4 && !hit; attempt++) {
+              await clickChart(p, canvas, "point");
+              const deadline = Date.now() + 1000;
+              while (Date.now() < deadline) {
+                if ((await hiddenState(canvas)).active > 0) {
+                  hit = true;
+                  break;
+                }
+                await new Promise((resolve) => setTimeout(resolve, 40));
+              }
+            }
+            expect(hit && (await hiddenState(canvas)).active > 0).toBe(true);
           }
         },
         DOCS_BROWSER_CONFIG,

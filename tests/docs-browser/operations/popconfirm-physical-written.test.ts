@@ -27,12 +27,24 @@ function collectLogs(p: Page) {
 }
 
 async function placed(trigger: Locator, pop: Locator, expectedPrefix: string) {
+  // placement 属性会先写成 bottom，portal 的 rAF 才把面板从 y≈0 挪到触发器下方。
   await eventually(async () => {
     const place = await pop.getAttribute("data-dreamer-placement");
     const tr = await trigger.boundingBox();
     const pr = await pop.boundingBox();
-    return !!place && place.startsWith(expectedPrefix) && !!tr && !!pr &&
-      pr.width >= 199;
+    if (
+      !place || !place.startsWith(expectedPrefix) || !tr || !pr ||
+      pr.width < 199
+    ) return false;
+    if (expectedPrefix === "bottom" && pr.y < tr.y + tr.height - 8) {
+      return false;
+    }
+    if (expectedPrefix === "top" && pr.y + pr.height > tr.y + 8) return false;
+    if (
+      (expectedPrefix === "left" || place.endsWith("Left")) &&
+      pr.x + pr.width > tr.x + tr.width + 8
+    ) return false;
+    return true;
   });
   const place = await pop.getAttribute("data-dreamer-placement");
   expect(place?.startsWith(expectedPrefix)).toBe(true);

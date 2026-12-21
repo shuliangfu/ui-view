@@ -2226,6 +2226,14 @@ const footerOrder = () => { const a = document.querySelector('[role="dialog"] [d
     async (t) => {
       if (!t?.browser?.goto) return;
       await open(t, "demo-basic");
+      const page = t.browser.page as {
+        emulateMedia?: (
+          opts: { reducedMotion: "no-preference" },
+        ) => Promise<void>;
+      } | undefined;
+      if (page?.emulateMedia) {
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+      }
       const measure = () =>
         ev<Record<string, Record<string, unknown>>>(
           t,
@@ -2311,13 +2319,31 @@ const footerOrder = () => { const a = document.querySelector('[role="dialog"] [d
         t,
         `
       const k = ${P("demo-basic")};
-      const tx = () => new DOMMatrixReadOnly(getComputedStyle(D.sw(k, 3).knob).transform).m41;
-      const start = tx();
-      const samples = [];
-      D.sw(k, 3).toggle();
-      const t0 = performance.now();
-      while (performance.now() - t0 < 500) { try { samples.push(Math.round(tx() * 100) / 100); } catch (_) {} await new Promise((r) => requestAnimationFrame(r)); }
-      return { samples: [start, ...samples], end: D.sw(k, 3).on };`,
+      const knob = () => D.sw(k, 3).knob;
+      const tx = () => {
+        knob().getBoundingClientRect();
+        return new DOMMatrixReadOnly(getComputedStyle(knob()).transform).m41;
+      };
+      const mid = (s) => s.some((v) => v > 0.5 && v < 19.5);
+      const sampleOff = async () => {
+        const samples = [Math.round(tx() * 100) / 100];
+        D.sw(k, 3).toggle();
+        const t0 = performance.now();
+        while (performance.now() - t0 < 600) {
+          samples.push(Math.round(tx() * 100) / 100);
+          await new Promise((r) => setTimeout(r, 16));
+        }
+        return { samples, end: D.sw(k, 3).on };
+      };
+      let shot = await sampleOff();
+      if (!mid(shot.samples)) {
+        if (!D.sw(k, 3).on) {
+          D.sw(k, 3).toggle();
+          await new Promise((r) => setTimeout(r, 280));
+        }
+        shot = await sampleOff();
+      }
+      return shot;`,
       );
       expect(anim.end).toBe(false);
       expect(anim.samples[0]).toBe(20);

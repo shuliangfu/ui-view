@@ -340,14 +340,37 @@ describe("Table physical written", () => {
         await eventually(async () => await input.isVisible());
         expect(await input.inputValue()).toBe("张三");
         expect(await input.getAttribute("placeholder")).toBe("姓名");
-        await input.fill("王小明");
-        // onInput 会立刻 onCellChange 并可能重挂 input；先等到值写上，再对当前节点 blur。
+        // onInput 会立刻 onCellChange 并重挂 input。套件负载下 fill 可能写进已摘掉的节点，
+        // 4s 内格子仍显示「张三」。没写成「王小明」就对当前 input 再填一次。
         // 不要点另一可编辑姓名格：窄视口滚动或重聚焦可能让失焦被吃掉。
-        await eventually(async () =>
-          await input.count() === 0
-            ? (await nameCell.innerText()).trim() === "王小明"
-            : await input.inputValue() === "王小明"
-        );
+        let wrote = false;
+        for (let attempt = 0; attempt < 4 && !wrote; attempt++) {
+          if ((await nameCell.locator("input").count()) === 0) {
+            await editor.dblclick();
+            await eventually(async () =>
+              await nameCell.locator("input").isVisible()
+            );
+          }
+          const live = nameCell.locator("input");
+          try {
+            await live.fill("王小明");
+          } catch (err) {
+            if (attempt === 3) throw err;
+            continue;
+          }
+          const deadline = Date.now() + 1500;
+          while (Date.now() < deadline && !wrote) {
+            const box = nameCell.locator("input");
+            const shown = (await box.count()) === 0
+              ? (await nameCell.innerText()).trim()
+              : await box.inputValue();
+            wrote = shown === "王小明";
+            if (!wrote) {
+              await new Promise((resolve) => setTimeout(resolve, 40));
+            }
+          }
+        }
+        expect(wrote).toBe(true);
         if (await nameCell.locator("input").count()) {
           await nameCell.locator("input").evaluate((el) =>
             (el as HTMLInputElement).blur()
