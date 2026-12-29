@@ -4,7 +4,7 @@ import { DOCS_BROWSER_CONFIG } from "../helpers.ts";
 import { attr, open, section, value, visible } from "./driver.ts";
 import { pickTime } from "./time-driver.ts";
 const day = (panel: Locator, n: number) =>
-  panel.locator("[data-ui-calendar-day]").filter({
+  panel.locator("[data-ui-calendar-in-month]").filter({
     hasText: new RegExp("^" + n + "$"),
   });
 const button = (demo: Locator) => demo.locator("button[aria-haspopup]");

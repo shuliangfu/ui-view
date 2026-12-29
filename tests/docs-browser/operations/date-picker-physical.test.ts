@@ -3,7 +3,7 @@ import { DOCS_BROWSER_CONFIG } from "../helpers.ts";
 import { attr, open, pickerText, section, value, visible } from "./driver.ts";
 import type { Locator } from "npm:playwright@1.59.1";
 function day(dialog: Locator, n: number): Locator {
-  return dialog.locator("[data-ui-calendar-day]").filter({
+  return dialog.locator("[data-ui-calendar-in-month]").filter({
     hasText: new RegExp("^" + n + "$"),
   });
 }
@@ -288,7 +288,7 @@ describe("DatePicker physical", () => {
       await value(input, initial);
       await attr(trigger, "aria-expanded", "true");
       await panel.getByRole("button", { name: "下一月", exact: true }).click();
-      const first = day(panel, 1).first();
+      const first = day(panel, 1);
       expect(await first.isDisabled()).toBe(false);
       await first.click();
       await panel.getByRole("button", { name: "确定", exact: true }).click();

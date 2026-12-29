@@ -542,12 +542,15 @@ type MarkdownParse = (md: string, opts?: ParseOptions) => string;
 
 /**
  * 解析器按第一次预览再加载。顶层静态 import 会让没用到编辑器的入口也带上 markdown。
+ * 动态导入走同目录的 `markdown-parse.ts`，chunk 文件名才能被文档站交付。
  */
 let markdownParsePromise: Promise<MarkdownParse> | null = null;
 
 function loadMarkdownParse(): Promise<MarkdownParse> {
   if (markdownParsePromise == null) {
-    markdownParsePromise = import("@dreamer/markdown").then((mod) => mod.parse)
+    markdownParsePromise = import("./markdown-parse.ts").then((mod) =>
+      mod.parse
+    )
       .catch((err) => {
         markdownParsePromise = null;
         throw err;

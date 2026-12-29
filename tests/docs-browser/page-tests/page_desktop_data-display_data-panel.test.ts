@@ -2519,7 +2519,7 @@ const footerOrder = () => { const a = document.querySelector('[role="dialog"] [d
         } else {
           await D.until(() => D.pickerPanelOf(ed) && D.pickerPanelOf(ed).querySelector("[data-ui-calendar-day]"));
           const pan = D.pickerPanelOf(ed);
-          [...pan.querySelectorAll("[data-ui-calendar-day]")].find((b) => b.textContent.trim() === String(c.day)).click();
+          [...pan.querySelectorAll("[data-ui-calendar-in-month]")].find((b) => b.textContent.trim() === String(c.day)).click();
           if (c.kind === "datetime") {
             pan.querySelector('[data-picker-time-kind="hour"] [data-picker-cell-value="' + c.hour + '"]').click();
             pan.querySelector('[data-picker-time-kind="minute"] [data-picker-cell-value="' + c.minute + '"]').click();
@@ -3287,7 +3287,7 @@ const footerOrder = () => { const a = document.querySelector('[role="dialog"] [d
           });
           if (!opened) throw new Error("date picker did not open for " + n);
           const pan = D.pickerPanelOf(field());
-          const dayBtn = [...pan.querySelectorAll("[data-ui-calendar-day]")].find((b) => b.textContent.trim() === String(day));
+          const dayBtn = [...pan.querySelectorAll("[data-ui-calendar-in-month]")].find((b) => b.textContent.trim() === String(day));
           if (!dayBtn) throw new Error("missing day " + day + " in " + n);
           dayBtn.click();
           if (hm) {

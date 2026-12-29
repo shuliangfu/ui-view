@@ -279,7 +279,7 @@ describe("DataPanel advanced physical", () => {
             .click();
           expect(await picker.getByRole("gridcell").count()).toBe(12);
           await picker.getByRole("gridcell").nth(0).click();
-          await picker.locator("[data-ui-calendar-day]").filter({
+          await picker.locator("[data-ui-calendar-in-month]").filter({
             hasText: /^15$/,
           })
             .click({ delay: 180 });

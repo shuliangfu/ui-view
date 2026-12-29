@@ -161,7 +161,7 @@ describe("DataPanel inline physical", () => {
         const dialog = page.getByRole("dialog");
         await visible(dialog);
         const day = (n: number) =>
-          dialog.locator("[data-ui-calendar-day]").filter({
+          dialog.locator("[data-ui-calendar-in-month]").filter({
             hasText: new RegExp("^" + n + "$"),
           });
         await day(15).click({ delay: 180 });

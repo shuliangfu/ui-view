@@ -268,15 +268,18 @@ export function Calendar(props: CalendarProps): JSXRenderable {
         )}
       >
         {() => {
-          const { days } = frame();
+          const { days, month: viewMonth } = frame();
           return days.map((d, i) => {
             /** 最右列不再画 border-r，避免与容器 border-r 双线及底角错位 */
             const isLastCol = i % 7 === 6;
+            /** 月视图会补上相邻月的日期，同一天号可能出现两次 */
+            const inMonth = d.getMonth() === viewMonth;
             return (
               <button
                 key={i}
                 type="button"
                 data-ui-calendar-day=""
+                data-ui-calendar-in-month={inMonth ? "" : undefined}
                 disabled={disabledDate?.(d) ?? false}
                 class={() => {
                   const { month: m } = frame();
