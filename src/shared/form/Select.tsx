@@ -68,25 +68,26 @@ export interface SelectMessages {
 }
 
 /** 默认中文文案 */
-export const defaultSelectMessages: SelectMessages = localizedDefaults({
-  triggerFallback: "选择",
-  clear: "清除",
-  searchPlaceholder: "搜索",
-  noMatch: "无匹配选项",
-  loading: "加载中…",
-}, {
-  triggerFallback: "Select",
-  clear: "Clear",
-  searchPlaceholder: "Search",
-  noMatch: "No matching options",
-  loading: "Loading…",
-}, {
-  triggerFallback: "選擇",
-  clear: "清除",
-  searchPlaceholder: "搜尋",
-  noMatch: "無匹配選項",
-  loading: "載入中…",
-});
+export const defaultSelectMessages: SelectMessages =
+  /* @__PURE__ */ localizedDefaults({
+    triggerFallback: "选择",
+    clear: "清除",
+    searchPlaceholder: "搜索",
+    noMatch: "无匹配选项",
+    loading: "加载中…",
+  }, {
+    triggerFallback: "Select",
+    clear: "Clear",
+    searchPlaceholder: "Search",
+    noMatch: "No matching options",
+    loading: "Loading…",
+  }, {
+    triggerFallback: "選擇",
+    clear: "清除",
+    searchPlaceholder: "搜尋",
+    noMatch: "無匹配選項",
+    loading: "載入中…",
+  });
 
 export interface SelectProps {
   size?: SizeVariant;

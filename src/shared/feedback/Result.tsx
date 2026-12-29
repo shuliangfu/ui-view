@@ -34,28 +34,29 @@ export interface ResultMessages {
   notFound: string;
 }
 
-export const defaultResultMessages: ResultMessages = localizedDefaults({
-  success: "成功",
-  error: "失败",
-  info: "提示",
-  warning: "警告",
-  forbidden: "403",
-  notFound: "404",
-}, {
-  success: "Success",
-  error: "Error",
-  info: "Info",
-  warning: "Warning",
-  forbidden: "403",
-  notFound: "404",
-}, {
-  success: "成功",
-  error: "失敗",
-  info: "提示",
-  warning: "警告",
-  forbidden: "403",
-  notFound: "404",
-});
+export const defaultResultMessages: ResultMessages =
+  /* @__PURE__ */ localizedDefaults({
+    success: "成功",
+    error: "失败",
+    info: "提示",
+    warning: "警告",
+    forbidden: "403",
+    notFound: "404",
+  }, {
+    success: "Success",
+    error: "Error",
+    info: "Info",
+    warning: "Warning",
+    forbidden: "403",
+    notFound: "404",
+  }, {
+    success: "成功",
+    error: "失敗",
+    info: "提示",
+    warning: "警告",
+    forbidden: "403",
+    notFound: "404",
+  });
 
 export interface ResultProps {
   /** 结果状态，决定默认图标与配色 */

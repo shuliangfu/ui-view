@@ -39,7 +39,7 @@ export interface DropdownMenuMessages {
 }
 
 export const defaultDropdownMenuMessages: DropdownMenuMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       close: "关闭",
     },

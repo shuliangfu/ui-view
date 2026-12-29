@@ -84,7 +84,7 @@ export interface MultiSelectMessages {
 
 /** 默认中文文案 */
 export const defaultMultiSelectMessages: MultiSelectMessages =
-  localizedDefaults({
+  /* @__PURE__ */ localizedDefaults({
     placeholder: "请选择",
     selectAll: "全选",
     clear: "清空",

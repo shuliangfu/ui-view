@@ -125,7 +125,7 @@ export interface DateTimePickerMessages {
 
 /** 默认中文文案 */
 export const defaultDateTimePickerMessages: DateTimePickerMessages =
-  localizedDefaults({
+  /* @__PURE__ */ localizedDefaults({
     placeholder: "请选择日期时间",
     dialog: "选择日期与时间",
     confirm: "确定",

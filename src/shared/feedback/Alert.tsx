@@ -71,15 +71,16 @@ export interface AlertMessages {
 }
 
 /** 默认中文文案 */
-export const defaultAlertMessages: AlertMessages = localizedDefaults(
-  {
-    close: "关闭",
-  },
-  { close: "Close" },
-  {
-    close: "關閉",
-  },
-);
+export const defaultAlertMessages: AlertMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      close: "关闭",
+    },
+    { close: "Close" },
+    {
+      close: "關閉",
+    },
+  );
 
 const typeIconMap = {
   success: IconCheckCircle,

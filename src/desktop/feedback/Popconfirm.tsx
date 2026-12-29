@@ -111,17 +111,18 @@ export interface PopconfirmMessages {
 }
 
 /** 默认中文文案 */
-export const defaultPopconfirmMessages: PopconfirmMessages = localizedDefaults(
-  {
-    ok: "确定",
-    cancel: "取消",
-  },
-  { ok: "OK", cancel: "Cancel" },
-  {
-    ok: "確定",
-    cancel: "取消",
-  },
-);
+export const defaultPopconfirmMessages: PopconfirmMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      ok: "确定",
+      cancel: "取消",
+    },
+    { ok: "OK", cancel: "Cancel" },
+    {
+      ok: "確定",
+      cancel: "取消",
+    },
+  );
 
 /** 标记气泡面板根节点，供文档 `click` 与 `composedPath` 判断是否点在面板内 */
 const POPCONFIRM_PANEL_ATTR = "data-dreamer-popconfirm-panel";

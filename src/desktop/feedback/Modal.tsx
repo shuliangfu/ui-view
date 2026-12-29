@@ -167,22 +167,23 @@ export interface ModalMessages {
 }
 
 /** 默认中文文案 */
-export const defaultModalMessages: ModalMessages = localizedDefaults({
-  close: "关闭",
-  enterFullscreen: "全屏",
-  exitFullscreen: "退出全屏",
-  mask: "遮罩",
-}, {
-  close: "Close",
-  enterFullscreen: "Fullscreen",
-  exitFullscreen: "Exit fullscreen",
-  mask: "Mask",
-}, {
-  close: "關閉",
-  enterFullscreen: "全螢幕",
-  exitFullscreen: "退出全螢幕",
-  mask: "遮罩",
-});
+export const defaultModalMessages: ModalMessages =
+  /* @__PURE__ */ localizedDefaults({
+    close: "关闭",
+    enterFullscreen: "全屏",
+    exitFullscreen: "退出全屏",
+    mask: "遮罩",
+  }, {
+    close: "Close",
+    enterFullscreen: "Fullscreen",
+    exitFullscreen: "Exit fullscreen",
+    mask: "Mask",
+  }, {
+    close: "關閉",
+    enterFullscreen: "全螢幕",
+    exitFullscreen: "退出全螢幕",
+    mask: "遮罩",
+  });
 
 export interface ModalProps {
   /**

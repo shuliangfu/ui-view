@@ -3,7 +3,9 @@
  * MarkdownEditor tab-bar / focus line stays a 1px border, not a stacked
  * 2px ring plus toolbar divider.
  */
+import "./happy-dom-setup.ts";
 import { describe, expect, it } from "@dreamer/test";
+import { mount } from "@dreamer/view";
 import { renderToString } from "@dreamer/view/ssr";
 import { MarkdownEditor } from "../../src/shared/form/MarkdownEditor.tsx";
 
@@ -59,5 +61,24 @@ describe("MarkdownEditor focus / tab line", () => {
     expect(ta).toContain("focus:ring-2");
     expect(ta).not.toContain("focus:ring-0");
     expect(html).not.toContain('role="toolbar"');
+  });
+
+  it("预览在解析器加载后写出标题", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const stop = mount(
+      () => <MarkdownEditor value="# 标题" preview="split" />,
+      host,
+    );
+    let html = "";
+    for (let i = 0; i < 40; i++) {
+      html = host.querySelector('[role="region"]')?.innerHTML ?? "";
+      if (html.includes("<h1")) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(html).toContain("<h1");
+    expect(html).toContain("标题");
+    stop();
+    host.remove();
   });
 });

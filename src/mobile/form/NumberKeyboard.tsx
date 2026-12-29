@@ -52,7 +52,7 @@ export interface NumberKeyboardMessages {
 }
 
 export const defaultNumberKeyboardMessages: NumberKeyboardMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       confirm: "完成",
       close: "关闭",

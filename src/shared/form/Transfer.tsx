@@ -66,31 +66,32 @@ export interface TransferMessages {
 }
 
 /** 默认中文文案 */
-export const defaultTransferMessages: TransferMessages = localizedDefaults({
-  sourceTitle: "源列表",
-  targetTitle: "目标列表",
-  searchPlaceholder: "搜索",
-  count: (n) => `${n} 项`,
-  selectedSuffix: (n) => `，已选 ${n}`,
-  moveRight: "右移",
-  moveLeft: "左移",
-}, {
-  sourceTitle: "Source",
-  targetTitle: "Target",
-  searchPlaceholder: "Search",
-  count: (n) => `${n} items`,
-  selectedSuffix: (n) => `, ${n} selected`,
-  moveRight: "Move right",
-  moveLeft: "Move left",
-}, {
-  sourceTitle: "源列表",
-  targetTitle: "目標列表",
-  searchPlaceholder: "搜尋",
-  count: (n) => `${n} 項`,
-  selectedSuffix: (n) => `，已選 ${n}`,
-  moveRight: "右移",
-  moveLeft: "左移",
-});
+export const defaultTransferMessages: TransferMessages =
+  /* @__PURE__ */ localizedDefaults({
+    sourceTitle: "源列表",
+    targetTitle: "目标列表",
+    searchPlaceholder: "搜索",
+    count: (n) => `${n} 项`,
+    selectedSuffix: (n) => `，已选 ${n}`,
+    moveRight: "右移",
+    moveLeft: "左移",
+  }, {
+    sourceTitle: "Source",
+    targetTitle: "Target",
+    searchPlaceholder: "Search",
+    count: (n) => `${n} items`,
+    selectedSuffix: (n) => `, ${n} selected`,
+    moveRight: "Move right",
+    moveLeft: "Move left",
+  }, {
+    sourceTitle: "源列表",
+    targetTitle: "目標列表",
+    searchPlaceholder: "搜尋",
+    count: (n) => `${n} 項`,
+    selectedSuffix: (n) => `，已選 ${n}`,
+    moveRight: "右移",
+    moveLeft: "左移",
+  });
 
 export interface TransferProps {
   /** 控件尺寸，与 Input 相同；也可由外层 Form 的 size 注入 */

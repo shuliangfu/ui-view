@@ -11,15 +11,16 @@ export interface SkeletonMessages {
   loading: string;
 }
 
-export const defaultSkeletonMessages: SkeletonMessages = localizedDefaults(
-  {
-    loading: "Loading",
-  },
-  { loading: "Loading" },
-  {
-    loading: "Loading",
-  },
-);
+export const defaultSkeletonMessages: SkeletonMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      loading: "Loading",
+    },
+    { loading: "Loading" },
+    {
+      loading: "Loading",
+    },
+  );
 
 export type SkeletonVariant =
   | "text"

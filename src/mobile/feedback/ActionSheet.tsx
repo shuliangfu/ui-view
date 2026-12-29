@@ -70,7 +70,7 @@ export interface ActionSheetMessages {
 
 /** 默认中文文案 */
 export const defaultActionSheetMessages: ActionSheetMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       cancel: "取消",
       dialog: "操作列表",

@@ -38,17 +38,18 @@ export interface PageHeaderMessages {
 }
 
 /** 默认中文文案 */
-export const defaultPageHeaderMessages: PageHeaderMessages = localizedDefaults(
-  {
-    breadcrumbAriaLabel: "面包屑",
-    back: "返回",
-  },
-  { breadcrumbAriaLabel: "Breadcrumb", back: "Back" },
-  {
-    breadcrumbAriaLabel: "麵包屑",
-    back: "返回",
-  },
-);
+export const defaultPageHeaderMessages: PageHeaderMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      breadcrumbAriaLabel: "面包屑",
+      back: "返回",
+    },
+    { breadcrumbAriaLabel: "Breadcrumb", back: "Back" },
+    {
+      breadcrumbAriaLabel: "麵包屑",
+      back: "返回",
+    },
+  );
 
 export function PageHeader(props: PageHeaderProps): JSXRenderable {
   const {

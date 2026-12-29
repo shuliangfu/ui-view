@@ -69,7 +69,7 @@ export interface SignaturePadMessages {
 }
 
 export const defaultSignaturePadMessages: SignaturePadMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       clear: "清空",
       empty: "请在此签名",

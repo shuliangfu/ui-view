@@ -38,15 +38,16 @@ export interface TextareaMessages {
 }
 
 /** 默认中文文案 */
-export const defaultTextareaMessages: TextareaMessages = localizedDefaults(
-  {
-    remaining: (remaining, maxLength) => `剩余 ${remaining} / ${maxLength}`,
-  },
-  { remaining: (remaining, maxLength) => `${remaining} / ${maxLength} left` },
-  {
-    remaining: (remaining, maxLength) => `剩餘 ${remaining} / ${maxLength}`,
-  },
-);
+export const defaultTextareaMessages: TextareaMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      remaining: (remaining, maxLength) => `剩余 ${remaining} / ${maxLength}`,
+    },
+    { remaining: (remaining, maxLength) => `${remaining} / ${maxLength} left` },
+    {
+      remaining: (remaining, maxLength) => `剩餘 ${remaining} / ${maxLength}`,
+    },
+  );
 
 export interface TextareaProps {
   /** 尺寸，与 {@link import("./Input.tsx").Input} 相同：xs、sm、md、lg */

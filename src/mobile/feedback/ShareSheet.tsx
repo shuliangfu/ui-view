@@ -44,19 +44,20 @@ export interface ShareSheetMessages {
   close: string;
 }
 
-export const defaultShareSheetMessages: ShareSheetMessages = localizedDefaults(
-  {
-    cancel: "取消",
-    dialog: "分享",
-    close: "关闭",
-  },
-  { cancel: "Cancel", dialog: "Share", close: "Close" },
-  {
-    cancel: "取消",
-    dialog: "分享",
-    close: "關閉",
-  },
-);
+export const defaultShareSheetMessages: ShareSheetMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      cancel: "取消",
+      dialog: "分享",
+      close: "关闭",
+    },
+    { cancel: "Cancel", dialog: "Share", close: "Close" },
+    {
+      cancel: "取消",
+      dialog: "分享",
+      close: "關閉",
+    },
+  );
 
 export function ShareSheet(props: ShareSheetProps): JSXRenderable {
   const {

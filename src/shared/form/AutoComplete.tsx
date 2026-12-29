@@ -44,7 +44,7 @@ export interface AutoCompleteMessages {
 
 /** 默认中文文案 */
 export const defaultAutoCompleteMessages: AutoCompleteMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       listbox: "建议列表",
     },

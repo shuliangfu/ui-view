@@ -72,15 +72,16 @@ export interface MessageMessages {
   liveRegion: string;
 }
 
-export const defaultMessageMessages: MessageMessages = localizedDefaults(
-  {
-    liveRegion: "消息提示",
-  },
-  { liveRegion: "Message" },
-  {
-    liveRegion: "訊息提示",
-  },
-);
+export const defaultMessageMessages: MessageMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      liveRegion: "消息提示",
+    },
+    { liveRegion: "Message" },
+    {
+      liveRegion: "訊息提示",
+    },
+  );
 
 export interface MessageContainerProps {
   /** 多语言／自定义文案；正文仍由 message.success/error/… 的 content 传入 */

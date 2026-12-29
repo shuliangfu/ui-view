@@ -1,6 +1,6 @@
 {
   "name": "@dreamer/ui-view",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "workspace": [
     "docs"
   ],
@@ -133,11 +133,11 @@
     "@dreamer/markdown": "jsr:@dreamer/markdown@^1.1.2",
     "@dreamer/plugin": "jsr:@dreamer/plugin@^1.1.1",
     "@dreamer/logger": "jsr:@dreamer/logger@^1.1.1",
-    "@dreamer/runtime-adapter": "jsr:@dreamer/runtime-adapter@^1.2.4",
+    "@dreamer/runtime-adapter": "jsr:@dreamer/runtime-adapter@^1.2.5",
     "@dreamer/service": "jsr:@dreamer/service@^1.1.0",
     "@dreamer/storage/client": "jsr:@dreamer/storage@^1.1.0/client",
-    "@dreamer/test": "jsr:@dreamer/test@^1.2.5",
-    "@dreamer/view": "jsr:@dreamer/view@^3.1.4",
+    "@dreamer/test": "jsr:@dreamer/test@^1.2.6",
+    "@dreamer/view": "jsr:@dreamer/view@^3.2.0",
 
     "@dreamer/upload": "jsr:@dreamer/upload@^2.0.2",
     "@dreamer/upload/adapters": "jsr:@dreamer/upload@^2.0.2/adapters",

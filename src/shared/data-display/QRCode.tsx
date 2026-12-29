@@ -14,15 +14,16 @@ export interface QRCodeMessages {
   label: string;
 }
 
-export const defaultQRCodeMessages: QRCodeMessages = localizedDefaults(
-  {
-    label: "二维码",
-  },
-  { label: "QR code" },
-  {
-    label: "二維碼",
-  },
-);
+export const defaultQRCodeMessages: QRCodeMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      label: "二维码",
+    },
+    { label: "QR code" },
+    {
+      label: "二維碼",
+    },
+  );
 
 export interface QRCodeProps {
   /** 编码内容 */

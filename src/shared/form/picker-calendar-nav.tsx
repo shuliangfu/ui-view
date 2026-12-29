@@ -69,7 +69,7 @@ export interface PickerCalendarNavMessages {
 
 /** 默认中文文案（月份与 calendar-utils.MONTHS 同步） */
 export const defaultPickerCalendarNavMessages: PickerCalendarNavMessages =
-  localizedDefaults({
+  /* @__PURE__ */ localizedDefaults({
     prevMonth: "上一月",
     nextMonth: "下一月",
     monthAndYear: "选择月份与年份",

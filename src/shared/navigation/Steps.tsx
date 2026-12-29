@@ -54,15 +54,16 @@ export interface StepsMessages {
 }
 
 /** 默认中文文案 */
-export const defaultStepsMessages: StepsMessages = localizedDefaults(
-  {
-    ariaLabel: "步骤",
-  },
-  { ariaLabel: "Steps" },
-  {
-    ariaLabel: "步驟",
-  },
-);
+export const defaultStepsMessages: StepsMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      ariaLabel: "步骤",
+    },
+    { ariaLabel: "Steps" },
+    {
+      ariaLabel: "步驟",
+    },
+  );
 
 function getStatus(
   index: number,

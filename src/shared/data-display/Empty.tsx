@@ -18,17 +18,18 @@ export interface EmptyMessages {
 }
 
 /** 默认中文文案 */
-export const defaultEmptyMessages: EmptyMessages = localizedDefaults(
-  {
-    description: "暂无数据",
-    ariaLabel: "空状态",
-  },
-  { description: "No data", ariaLabel: "Empty state" },
-  {
-    description: "暫無資料",
-    ariaLabel: "空狀態",
-  },
-);
+export const defaultEmptyMessages: EmptyMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      description: "暂无数据",
+      ariaLabel: "空状态",
+    },
+    { description: "No data", ariaLabel: "Empty state" },
+    {
+      description: "暫無資料",
+      ariaLabel: "空狀態",
+    },
+  );
 
 export interface EmptyProps {
   /**

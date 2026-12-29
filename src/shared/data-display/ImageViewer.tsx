@@ -313,7 +313,7 @@ export interface ImageViewerMessages {
 
 /** 默认中文文案 */
 export const defaultImageViewerMessages: ImageViewerMessages =
-  localizedDefaults({
+  /* @__PURE__ */ localizedDefaults({
     dialog: "图片查看",
     close: "关闭",
     prev: "上一张",

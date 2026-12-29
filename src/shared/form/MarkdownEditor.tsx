@@ -18,7 +18,6 @@ import {
 } from "@dreamer/view";
 import { safeIsSignal } from "../safe-signal.ts";
 import { twMerge } from "tailwind-merge";
-import { parse } from "@dreamer/markdown";
 import type { ParseOptions } from "@dreamer/markdown/types";
 import { Tooltip } from "../../desktop/feedback/Tooltip.tsx";
 import {
@@ -152,7 +151,7 @@ export interface MarkdownEditorMessages {
 
 /** 默认中文文案 */
 export const defaultMarkdownEditorMessages: MarkdownEditorMessages =
-  localizedDefaults({
+  /* @__PURE__ */ localizedDefaults({
     insertImage: "插入图片",
     sourceLabel: "Markdown 源码",
     previewLabel: "Markdown 预览",
@@ -526,13 +525,6 @@ const readOnlyTextareaCls =
   "bg-slate-50 shadow-inner dark:shadow-[inset_0_2px_5px_rgb(0_0_0_/_0.55),inset_0_-1px_0_rgb(255_255_255_/_0.06)] dark:bg-slate-800/80 cursor-default";
 
 /**
- * 将 Markdown 转为 HTML；失败时返回带说明的段落；空串时显示占位提示。
- *
- * @param md - 源码
- * @param opts - 与默认合并后的解析选项
- * @param messages - 用于占位与失败提示的本地化文案
- */
-/**
  * 预览 HTML 二次消毒：@dreamer/markdown 已对链接做 sanitizeUrl；
  * 此处再剥 script／事件处理器／javascript: 属性，收紧不可信源码的默认面。
  */
@@ -546,17 +538,44 @@ function hardenPreviewHtml(html: string): string {
     );
 }
 
-function safeParseMarkdown(
+type MarkdownParse = (md: string, opts?: ParseOptions) => string;
+
+/**
+ * 解析器按第一次预览再加载。顶层静态 import 会让没用到编辑器的入口也带上 markdown。
+ */
+let markdownParsePromise: Promise<MarkdownParse> | null = null;
+
+function loadMarkdownParse(): Promise<MarkdownParse> {
+  if (markdownParsePromise == null) {
+    markdownParsePromise = import("@dreamer/markdown").then((mod) => mod.parse)
+      .catch((err) => {
+        markdownParsePromise = null;
+        throw err;
+      });
+  }
+  return markdownParsePromise;
+}
+
+/**
+ * 将 Markdown 转为 HTML。空串直接给占位，不加载解析器。
+ *
+ * @param md - 源码
+ * @param opts - 与默认合并后的解析选项
+ * @param messages - 用于占位与失败提示的本地化文案
+ */
+function renderMarkdownPreview(
   md: string,
   opts: ParseOptions,
   messages: MarkdownEditorMessages,
-): string {
-  if (md.trim() === "") return messages.previewEmpty;
-  try {
-    return hardenPreviewHtml(parse(md, opts));
-  } catch {
-    return messages.previewError;
-  }
+): Promise<string> {
+  if (md.trim() === "") return Promise.resolve(messages.previewEmpty);
+  return loadMarkdownParse().then((parse) => {
+    try {
+      return hardenPreviewHtml(parse(md, opts));
+    } catch {
+      return messages.previewError;
+    }
+  }).catch(() => messages.previewError);
 }
 
 /**
@@ -719,6 +738,8 @@ export function MarkdownEditor(props: MarkdownEditorProps): JSXRenderable {
   /** tab / 断点会使内层视图重挂载预览与徽标节点；effect 只跟踪源码，需在 ref 回调里用这两份缓存补写 */
   let lastMarkdownPreviewHtml = "";
   let lastCharCountText = "";
+  /** 预览解析是异步的，过期结果不能写进后一次的容器 */
+  let previewToken: object | null = null;
   /**
    * 是否与 RichTextEditor 一致的 md 断点（≥768px）：`preview="split"` 时宽屏双栏、窄屏单栏切换；工具栏在宽屏仍显示全屏钮。
    */
@@ -754,17 +775,12 @@ export function MarkdownEditor(props: MarkdownEditorProps): JSXRenderable {
     return typeof v === "function" ? v() : (v ?? "");
   });
 
-  const previewHtml = createMemo(() => {
-    if (preview === "off") return "";
-    return safeParseMarkdown(markdownSource(), mergedParseOptions(), m);
-  });
-
   /**
    * 将解析后的 HTML 写入预览容器。
    * 组件首次执行时预览 div 尚未插入 DOM，`ref` 常在 effect 之后才赋值；若仅本轮读 `previewRef.current` 会一直是 null，
-   * 且受控初值未触发 memo 二次更新时 effect 不再跑 → 分栏预览永久空白。故同步尝试一次后再 `queueMicrotask` 补写。
+   * 且受控初值未触发 memo 二次更新时 effect 不再跑 → 分栏预览永久空白。故解析完成后再 `queueMicrotask` 补写。
    *
-   * @param html - {@link safeParseMarkdown} 结果
+   * @param html - {@link renderMarkdownPreview} 结果
    */
   const applyMarkdownPreviewHtml = (html: string) => {
     lastMarkdownPreviewHtml = html;
@@ -802,9 +818,18 @@ export function MarkdownEditor(props: MarkdownEditorProps): JSXRenderable {
 
   createRenderEffect(() => {
     if (preview === "off") return;
-    const html = previewHtml();
-    applyMarkdownPreviewHtml(html);
-    queueMicrotask(() => applyMarkdownPreviewHtml(html));
+    const md = markdownSource();
+    const opts = mergedParseOptions();
+    const token = {};
+    previewToken = token;
+    void renderMarkdownPreview(md, opts, m).then((html) => {
+      if (previewToken !== token) return;
+      applyMarkdownPreviewHtml(html);
+      queueMicrotask(() => {
+        if (previewToken !== token) return;
+        applyMarkdownPreviewHtml(html);
+      });
+    });
   });
 
   /**

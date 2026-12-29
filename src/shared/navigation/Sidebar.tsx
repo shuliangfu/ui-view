@@ -89,17 +89,18 @@ export interface SidebarMessages {
 }
 
 /** 默认中文文案 */
-export const defaultSidebarMessages: SidebarMessages = localizedDefaults(
-  {
-    navAriaLabel: "侧栏导航",
-    drawerTitleFallback: "导航",
-  },
-  { navAriaLabel: "Sidebar navigation", drawerTitleFallback: "Navigation" },
-  {
-    navAriaLabel: "側欄導航",
-    drawerTitleFallback: "導航",
-  },
-);
+export const defaultSidebarMessages: SidebarMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      navAriaLabel: "侧栏导航",
+      drawerTitleFallback: "导航",
+    },
+    { navAriaLabel: "Sidebar navigation", drawerTitleFallback: "Navigation" },
+    {
+      navAriaLabel: "側欄導航",
+      drawerTitleFallback: "導航",
+    },
+  );
 
 const defaultGetCurrentPath = (): string => {
   const loc = typeof globalThis.location !== "undefined"

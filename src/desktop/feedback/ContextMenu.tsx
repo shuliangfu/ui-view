@@ -38,7 +38,7 @@ export interface ContextMenuMessages {
 }
 
 export const defaultContextMenuMessages: ContextMenuMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       menu: "上下文菜单",
     },

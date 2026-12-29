@@ -71,7 +71,7 @@ export interface NotificationMessages {
 }
 
 export const defaultNotificationMessages: NotificationMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       close: "关闭",
     },

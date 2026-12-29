@@ -66,7 +66,10 @@ export function getUiViewLocale(): UiViewLocale {
   return UI_VIEW_COMPONENT_DEFAULT_LOCALE;
 }
 
-/** 按当前语言在简体、繁体、英文文案之间选择（用于 messages 之外写死的组件文案） */
+/**
+ * 按当前语言在简体、繁体、英文文案之间选择（用于 messages 之外写死的组件文案）。
+ * 模块顶层调用要标成纯调用，esbuild 才摇得掉未使用的组件。
+ */
 export function uiViewText(zh: string, tw: string, en: string): string {
   const locale = getUiViewLocale();
   if (locale === "en-US") return en;
@@ -78,6 +81,8 @@ export function uiViewText(zh: string, tw: string, en: string): string {
  * 把组件的默认简体中文文案对象包装成按当前语言取值的对象。
  * 读取属性、展开（`{ ...defaults }`）时按当前语言返回 zh、tw 或 en 中的值，
  * 因此各组件合并 `messages` 的代码无需改动。
+ * esbuild 不会把函数上的无副作用标注传到别的文件。模块顶层的调用要标成纯调用，
+ * 否则根入口会留下每个组件的文案表。
  */
 export function localizedDefaults<T extends object>(
   zh: T,

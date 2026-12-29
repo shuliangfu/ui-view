@@ -14,8 +14,10 @@ import { uiViewText } from "../../locale.ts";
  * 预览内代码块外壳与复制按钮样式（挂 head，避免被 `innerHTML` 清空）。
  *
  * 与预览区背景区分：浅色用略深灰底 + 边框；深色用 slate-950 相对 slate-800 预览底。
+ * 放在函数里：模块顶层的字符串会跟着根入口留下。
  */
-const MARKDOWN_PREVIEW_CODE_UI_CSS = `
+function markdownPreviewCodeUiCss(): string {
+  return `
 .md-preview-code-shell {
   position: relative;
   margin: 0.5rem 0;
@@ -77,12 +79,12 @@ const MARKDOWN_PREVIEW_CODE_UI_CSS = `
   background-color: rgb(51 65 85);
 }
 `;
+}
 
-/**
- * Prism token + 代码块 UI 合并注入（一次 `<style>`，同一 Document 只插一次）。
- */
-const MARKDOWN_PREVIEW_HEAD_CSS =
-  `${PRISM_TOKEN_CSS}\n${MARKDOWN_PREVIEW_CODE_UI_CSS}`;
+/** Prism token 与代码块外壳合并成一段，避免顶层常量把样式留在未使用的入口里。 */
+function markdownPreviewHeadCss(): string {
+  return `${PRISM_TOKEN_CSS}\n${markdownPreviewCodeUiCss()}`;
+}
 
 /**
  * 已为预览辅助 CSS（Prism token + 代码块壳）注入过 `<style>` 的 Document。
@@ -137,7 +139,7 @@ export function ensureMarkdownPreviewPrismStyles(host: HTMLElement): void {
   prismPreviewCssInjectedForDoc.set(doc, true);
   const style = doc.createElement("style");
   style.setAttribute("data-md-preview-prism", "1");
-  style.textContent = MARKDOWN_PREVIEW_HEAD_CSS;
+  style.textContent = markdownPreviewHeadCss();
   doc.head.appendChild(style);
 }
 
@@ -155,12 +157,13 @@ export function highlightMarkdownPreviewCodeBlocks(host: HTMLElement): void {
     const lang = fenceAliasToPrismLang(codeEl.className);
     if (!lang) return;
     const source = codeEl.textContent ?? "";
-    const html = highlightPrismCode(source, lang);
-    if (html != null) {
-      codeEl.innerHTML = html;
-    } else {
-      codeEl.textContent = source;
-    }
+    const marked = codeEl as HTMLElement & { _hl?: object };
+    const token = {};
+    marked._hl = token;
+    void highlightPrismCode(source, lang).then((html) => {
+      if (marked._hl !== token || !codeEl.isConnected) return;
+      if (html != null) codeEl.innerHTML = html;
+    });
   });
 }
 

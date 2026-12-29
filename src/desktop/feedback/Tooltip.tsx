@@ -44,11 +44,12 @@ export interface TooltipMessages {
   _reserved?: string;
 }
 
-export const defaultTooltipMessages: TooltipMessages = localizedDefaults(
-  {},
-  {},
-  {},
-);
+export const defaultTooltipMessages: TooltipMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {},
+    {},
+    {},
+  );
 
 export interface TooltipProps {
   /** 提示文案或节点 */

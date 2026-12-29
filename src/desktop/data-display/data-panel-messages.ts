@@ -232,11 +232,12 @@ const twDataPanelMessages: Messages = {
 };
 
 /** 按当前语言取值的内置文案（zh-CN / en-US / zh-TW） */
-export const defaultDataPanelMessages: Messages = localizedDefaults(
-  zhCNDataPanelMessages,
-  enDataPanelMessages,
-  twDataPanelMessages,
-);
+export const defaultDataPanelMessages: Messages =
+  /* @__PURE__ */ localizedDefaults(
+    zhCNDataPanelMessages,
+    enDataPanelMessages,
+    twDataPanelMessages,
+  );
 
 /** 按语言取内置文案，再浅合并 `override` */
 export function resolveDataPanelMessages(

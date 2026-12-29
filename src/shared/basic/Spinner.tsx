@@ -13,15 +13,16 @@ export interface SpinnerMessages {
   loading: string;
 }
 
-export const defaultSpinnerMessages: SpinnerMessages = localizedDefaults(
-  {
-    loading: "Loading",
-  },
-  { loading: "Loading" },
-  {
-    loading: "Loading",
-  },
-);
+export const defaultSpinnerMessages: SpinnerMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      loading: "Loading",
+    },
+    { loading: "Loading" },
+    {
+      loading: "Loading",
+    },
+  );
 
 export interface SpinnerProps {
   size?: SizeVariant;

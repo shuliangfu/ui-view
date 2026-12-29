@@ -37,19 +37,20 @@ export interface SearchMessages {
 }
 
 /** 默认中文文案 */
-export const defaultSearchMessages: SearchMessages = localizedDefaults(
-  {
-    placeholder: "搜索…",
-    clear: "清除",
-    search: "搜索",
-  },
-  { placeholder: "Search…", clear: "Clear", search: "Search" },
-  {
-    placeholder: "搜尋…",
-    clear: "清除",
-    search: "搜尋",
-  },
-);
+export const defaultSearchMessages: SearchMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      placeholder: "搜索…",
+      clear: "清除",
+      search: "搜索",
+    },
+    { placeholder: "Search…", clear: "Clear", search: "Search" },
+    {
+      placeholder: "搜尋…",
+      clear: "清除",
+      search: "搜尋",
+    },
+  );
 
 export interface SearchProps {
   /** 尺寸 */

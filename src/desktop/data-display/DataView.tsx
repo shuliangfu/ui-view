@@ -147,6 +147,7 @@ import {
   type WriteResult,
 } from "./data-panel-types.ts";
 import {
+  bool,
   Btn,
   CARD_STYLE,
   type DataTitleType,
@@ -252,7 +253,7 @@ export interface DataViewProps {
   /** 主键字段，默认 id */
   rowKey?: string;
   /**
-   * 工具栏，或 `false` 隐藏整栏。
+   * 工具栏，或 `false` 隐藏整栏。没有任何可见按钮、也没有左侧标签时，这一行不占高度。
    * 省略键 → 内置按数据源方法推断（update／remove／import 看源上是否有对应方法；print／export／fullscreen／copy 默认开；refresh 始终可用）。声明键请写明确 true｜false｜object。
    * `update` 可用 `edit` 别名声明。自定义键必须提供 `action`。
    * `show`／`disable`／`action` 接收 `{ record }`；零参函数仍可用。
@@ -1583,16 +1584,22 @@ export function DataView(props: DataViewProps): JSXRenderable {
     }
   };
 
-  const toolbar = (leading?: unknown) =>
-    toolbarHidden && !leading ? null : (
+  const toolbar = (leading?: unknown) => {
+    if (toolbarHidden && !leading) return null;
+    const slots = toolbarHidden ? [] : toolbarSlots();
+    const visible = Boolean(leading) || slots.length > 0;
+    return (
       <div
-        class={`${TOOLBAR_BAR_CLS}${
-          leading ? " !flex-nowrap !justify-start !items-end !pb-0" : ""
-        }`}
+        class={visible
+          ? `${TOOLBAR_BAR_CLS}${
+            leading ? " !flex-nowrap !justify-start !items-end !pb-0" : ""
+          }`
+          : "hidden"}
+        {...bool("hidden", !visible)}
         data-testid="data-view-toolbar"
       >
-        {leading}
-        {!toolbarHidden && (
+        {visible ? leading : null}
+        {slots.length > 0 && (
           <div
             class={`ml-auto min-w-0 max-w-full self-center overflow-x-auto${
               leading ? " pb-2" : ""
@@ -1600,7 +1607,7 @@ export function DataView(props: DataViewProps): JSXRenderable {
             data-dv-tools={key}
           >
             <ButtonGroup attached class="dp-tool-group">
-              {toolbarSlots().map((s) => {
+              {slots.map((s) => {
                 if (s.kind === "custom") {
                   const tip = actionTipText(
                     s.key,
@@ -1638,6 +1645,7 @@ export function DataView(props: DataViewProps): JSXRenderable {
         )}
       </div>
     );
+  };
 
   const fieldRequired = (
     f: { required?: boolean; rules?: { required?: boolean }[] },

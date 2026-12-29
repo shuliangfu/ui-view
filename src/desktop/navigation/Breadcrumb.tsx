@@ -32,15 +32,16 @@ export interface BreadcrumbMessages {
 }
 
 /** 默认中文文案 */
-export const defaultBreadcrumbMessages: BreadcrumbMessages = localizedDefaults(
-  {
-    navAriaLabel: "Breadcrumb",
-  },
-  { navAriaLabel: "Breadcrumb" },
-  {
-    navAriaLabel: "Breadcrumb",
-  },
-);
+export const defaultBreadcrumbMessages: BreadcrumbMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      navAriaLabel: "Breadcrumb",
+    },
+    { navAriaLabel: "Breadcrumb" },
+    {
+      navAriaLabel: "Breadcrumb",
+    },
+  );
 
 export function Breadcrumb(props: BreadcrumbProps): JSXRenderable {
   const { items, separator, onItemClick, class: className } = props;

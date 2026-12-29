@@ -38,15 +38,16 @@ export interface TagMessages {
 }
 
 /** 默认中文文案 */
-export const defaultTagMessages: TagMessages = localizedDefaults(
-  {
-    close: "关闭",
-  },
-  { close: "Close" },
-  {
-    close: "關閉",
-  },
-);
+export const defaultTagMessages: TagMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      close: "关闭",
+    },
+    { close: "Close" },
+    {
+      close: "關閉",
+    },
+  );
 
 const sizeClasses: Record<SizeVariant, string> = {
   xs: "text-xs px-1.5 py-0.5 gap-1",

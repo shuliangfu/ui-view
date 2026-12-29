@@ -28,15 +28,16 @@ export interface NoticeBarMessages {
   close: string;
 }
 
-export const defaultNoticeBarMessages: NoticeBarMessages = localizedDefaults(
-  {
-    close: "关闭",
-  },
-  { close: "Close" },
-  {
-    close: "關閉",
-  },
-);
+export const defaultNoticeBarMessages: NoticeBarMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      close: "关闭",
+    },
+    { close: "Close" },
+    {
+      close: "關閉",
+    },
+  );
 
 export interface NoticeBarProps {
   /** 文案；字符串／节点，或数组（一次一条，滚完再接下一条） */

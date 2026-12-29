@@ -30,7 +30,7 @@ export interface PasscodeInputMessages {
 }
 
 export const defaultPasscodeInputMessages: PasscodeInputMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       label: "验证码",
     },

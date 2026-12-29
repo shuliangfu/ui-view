@@ -50,15 +50,16 @@ export interface TabBarMessages {
 }
 
 /** 默认中文文案 */
-export const defaultTabBarMessages: TabBarMessages = localizedDefaults(
-  {
-    navAriaLabel: "底部导航",
-  },
-  { navAriaLabel: "Bottom navigation" },
-  {
-    navAriaLabel: "底部導航",
-  },
-);
+export const defaultTabBarMessages: TabBarMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      navAriaLabel: "底部导航",
+    },
+    { navAriaLabel: "Bottom navigation" },
+    {
+      navAriaLabel: "底部導航",
+    },
+  );
 
 export function TabBar(props: TabBarProps): JSXRenderable {
   const {

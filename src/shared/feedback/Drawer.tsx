@@ -106,17 +106,18 @@ export interface DrawerMessages {
 }
 
 /** 默认中文文案 */
-export const defaultDrawerMessages: DrawerMessages = localizedDefaults(
-  {
-    close: "关闭",
-    mask: "遮罩",
-  },
-  { close: "Close", mask: "Mask" },
-  {
-    close: "關閉",
-    mask: "遮罩",
-  },
-);
+export const defaultDrawerMessages: DrawerMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      close: "关闭",
+      mask: "遮罩",
+    },
+    { close: "Close", mask: "Mask" },
+    {
+      close: "關閉",
+      mask: "遮罩",
+    },
+  );
 
 const defaultWidth = "360px";
 

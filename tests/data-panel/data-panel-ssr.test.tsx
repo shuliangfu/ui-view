@@ -959,6 +959,26 @@ describe("DataPanel SSR：文案与自定义", () => {
     const rec = await html({ toolbar: { refresh: true, print: false } });
     expect(rec).toContain('data-testid="data-panel-toolbar"');
     expect(rec).toContain('data-testid="dp-refresh"');
+    const empty = await html({
+      toolbar: {
+        create: false,
+        search: false,
+        refresh: false,
+        print: false,
+        import: false,
+        export: false,
+        columns: false,
+        density: false,
+        fullscreen: false,
+        copy: false,
+      },
+    });
+    expect(empty).toContain('data-testid="data-panel-toolbar"');
+    expect(empty).toContain('class="hidden"');
+    expect(empty).toContain("hidden");
+    expect(empty).not.toContain("bg-[rgb(244_246_250)]");
+    expect(empty).not.toContain('data-testid="dp-refresh"');
+    expect(empty).not.toContain('data-testid="dp-create"');
   });
 
   it("type 可切换标题栏色，省略时为 info", async () => {

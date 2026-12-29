@@ -58,7 +58,7 @@ export interface DesktopNavBarMessages {
 
 /** 默认中文文案 */
 export const defaultDesktopNavBarMessages: DesktopNavBarMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       navAriaLabel: "主导航",
     },

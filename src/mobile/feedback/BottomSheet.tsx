@@ -61,7 +61,7 @@ export interface BottomSheetMessages {
 
 /** 默认中文文案 */
 export const defaultBottomSheetMessages: BottomSheetMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       close: "关闭",
       closeAriaLabel: "关闭",

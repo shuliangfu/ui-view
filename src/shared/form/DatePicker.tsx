@@ -97,34 +97,35 @@ export interface DatePickerMessages {
 }
 
 /** 默认中文文案 */
-export const defaultDatePickerMessages: DatePickerMessages = localizedDefaults({
-  placeholder: "请选择日期",
-  dialog: "选择日期",
-  confirm: "确定",
-  cancel: "取消",
-  rangePlaceholder: "…",
-  multipleSummary: (count) => `${count} 个日期`,
-  calendarNav: {},
-  clear: "清除",
-}, {
-  placeholder: "Select date",
-  dialog: "Select date",
-  confirm: "OK",
-  cancel: "Cancel",
-  rangePlaceholder: "…",
-  multipleSummary: (count) => `${count} dates`,
-  calendarNav: {},
-  clear: "Clear",
-}, {
-  placeholder: "請選擇日期",
-  dialog: "選擇日期",
-  confirm: "確定",
-  cancel: "取消",
-  rangePlaceholder: "…",
-  multipleSummary: (count) => `${count} 個日期`,
-  calendarNav: {},
-  clear: "清除",
-});
+export const defaultDatePickerMessages: DatePickerMessages =
+  /* @__PURE__ */ localizedDefaults({
+    placeholder: "请选择日期",
+    dialog: "选择日期",
+    confirm: "确定",
+    cancel: "取消",
+    rangePlaceholder: "…",
+    multipleSummary: (count) => `${count} 个日期`,
+    calendarNav: {},
+    clear: "清除",
+  }, {
+    placeholder: "Select date",
+    dialog: "Select date",
+    confirm: "OK",
+    cancel: "Cancel",
+    rangePlaceholder: "…",
+    multipleSummary: (count) => `${count} dates`,
+    calendarNav: {},
+    clear: "Clear",
+  }, {
+    placeholder: "請選擇日期",
+    dialog: "選擇日期",
+    confirm: "確定",
+    cancel: "取消",
+    rangePlaceholder: "…",
+    multipleSummary: (count) => `${count} 個日期`,
+    calendarNav: {},
+    clear: "清除",
+  });
 
 /** 受控值形态（由 {@link DatePickerProps.mode} 决定具体语义） */
 export type DatePickerValue = string | DatePickerRangeValue | string[];

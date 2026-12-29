@@ -23,11 +23,12 @@ export interface CheckboxMessages {
   _reserved?: string;
 }
 
-export const defaultCheckboxMessages: CheckboxMessages = localizedDefaults(
-  {},
-  {},
-  {},
-);
+export const defaultCheckboxMessages: CheckboxMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {},
+    {},
+    {},
+  );
 
 export interface CheckboxProps {
   /** 尺寸，与 {@link import("./Input.tsx").Input} 相同：xs、sm、md、lg */

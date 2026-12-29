@@ -26,22 +26,23 @@ export interface FormListMessages {
 }
 
 /** 默认中文文案 */
-export const defaultFormListMessages: FormListMessages = localizedDefaults({
-  addButton: "添加一项",
-  remove: "删除",
-  removeRow: (index) => `删除第 ${index} 项`,
-  list: "动态列表",
-}, {
-  addButton: "Add item",
-  remove: "Delete",
-  removeRow: (index) => `Delete item ${index}`,
-  list: "Dynamic list",
-}, {
-  addButton: "新增一項",
-  remove: "刪除",
-  removeRow: (index) => `刪除第 ${index} 項`,
-  list: "動態列表",
-});
+export const defaultFormListMessages: FormListMessages =
+  /* @__PURE__ */ localizedDefaults({
+    addButton: "添加一项",
+    remove: "删除",
+    removeRow: (index) => `删除第 ${index} 项`,
+    list: "动态列表",
+  }, {
+    addButton: "Add item",
+    remove: "Delete",
+    removeRow: (index) => `Delete item ${index}`,
+    list: "Dynamic list",
+  }, {
+    addButton: "新增一項",
+    remove: "刪除",
+    removeRow: (index) => `刪除第 ${index} 項`,
+    list: "動態列表",
+  });
 
 /** `renderRow` 第二参数：由 FormList 注入，供与输入同行展示 */
 export interface FormListRenderRowContext {

@@ -54,15 +54,16 @@ export interface NavBarMessages {
 }
 
 /** 默认中文文案 */
-export const defaultNavBarMessages: NavBarMessages = localizedDefaults(
-  {
-    back: "返回",
-  },
-  { back: "Back" },
-  {
-    back: "返回",
-  },
-);
+export const defaultNavBarMessages: NavBarMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      back: "返回",
+    },
+    { back: "Back" },
+    {
+      back: "返回",
+    },
+  );
 
 export function NavBar(props: NavBarProps): JSXRenderable {
   const {

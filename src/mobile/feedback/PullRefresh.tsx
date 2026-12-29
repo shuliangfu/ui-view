@@ -98,7 +98,7 @@ export interface PullRefreshMessages {
 
 /** 默认中文文案 */
 export const defaultPullRefreshMessages: PullRefreshMessages =
-  localizedDefaults({
+  /* @__PURE__ */ localizedDefaults({
     pulling: "下拉即可刷新...",
     loosing: "释放即可刷新...",
     loading: "加载中...",

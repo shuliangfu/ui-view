@@ -59,15 +59,16 @@ export interface SegmentedMessages {
 }
 
 /** 默认中文文案 */
-export const defaultSegmentedMessages: SegmentedMessages = localizedDefaults(
-  {
-    ariaLabel: "分段选择",
-  },
-  { ariaLabel: "Segmented control" },
-  {
-    ariaLabel: "分段選擇",
-  },
-);
+export const defaultSegmentedMessages: SegmentedMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      ariaLabel: "分段选择",
+    },
+    { ariaLabel: "Segmented control" },
+    {
+      ariaLabel: "分段選擇",
+    },
+  );
 
 const sizeClasses: Record<SizeVariant, string> = {
   xs: "text-xs px-2 py-1",

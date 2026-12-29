@@ -21,15 +21,16 @@ export interface IndexBarMessages {
   nav: string;
 }
 
-export const defaultIndexBarMessages: IndexBarMessages = localizedDefaults(
-  {
-    nav: "索引",
-  },
-  { nav: "Index" },
-  {
-    nav: "索引",
-  },
-);
+export const defaultIndexBarMessages: IndexBarMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      nav: "索引",
+    },
+    { nav: "Index" },
+    {
+      nav: "索引",
+    },
+  );
 
 export interface IndexBarProps {
   items: IndexBarItem[];

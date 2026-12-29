@@ -41,7 +41,7 @@ export interface InputNumberMessages {
 
 /** 默认中文文案 */
 export const defaultInputNumberMessages: InputNumberMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       decrease: "减少",
       increase: "增加",

@@ -93,17 +93,18 @@ export interface CarouselMessages {
 }
 
 /** 默认中文文案 */
-export const defaultCarouselMessages: CarouselMessages = localizedDefaults(
-  {
-    prev: "上一张",
-    next: "下一张",
-  },
-  { prev: "Previous", next: "Next" },
-  {
-    prev: "上一張",
-    next: "下一張",
-  },
-);
+export const defaultCarouselMessages: CarouselMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      prev: "上一张",
+      next: "下一张",
+    },
+    { prev: "Previous", next: "Next" },
+    {
+      prev: "上一張",
+      next: "下一張",
+    },
+  );
 
 /**
  * 从 `props` 解析轮播数据来源与张数；在渲染 getter 内调用，避免 images/children 变更后仍用旧 count。

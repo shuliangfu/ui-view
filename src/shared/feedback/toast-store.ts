@@ -22,7 +22,7 @@ export interface ToastItem {
 }
 
 /** 全局 Toast 列表（模块级 `Signal`，`createSignal`；命令式 API 写 `.value`） */
-const toastListRef = createSignal<ToastItem[]>([]);
+const toastListRef = /* @__PURE__ */ createSignal<ToastItem[]>([]);
 
 /**
  * 供 ToastContainer 在渲染 getter 内调用：读 `.value` 以订阅列表变化。

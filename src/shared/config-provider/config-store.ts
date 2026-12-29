@@ -21,8 +21,11 @@ export interface ConfigProviderConfig {
   prefixCls?: string;
 }
 
-/** 全局配置 Signal（响应式） */
-const configSignal = createSignal<ConfigProviderConfig>({});
+/**
+ * 全局配置 Signal（响应式）。
+ * 标记为纯调用：没有组件读配置时，不要因为这行把 config-store 留在包里。
+ */
+const configSignal = /* @__PURE__ */ createSignal<ConfigProviderConfig>({});
 
 /**
  * 获取当前全局配置（由最近的 ConfigProvider 设置）。

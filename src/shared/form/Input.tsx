@@ -48,15 +48,16 @@ export interface InputMessages {
 }
 
 /** 默认中文文案 */
-export const defaultInputMessages: InputMessages = localizedDefaults(
-  {
-    clear: "清除",
-  },
-  { clear: "Clear" },
-  {
-    clear: "清除",
-  },
-);
+export const defaultInputMessages: InputMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      clear: "清除",
+    },
+    { clear: "Clear" },
+    {
+      clear: "清除",
+    },
+  );
 
 export interface InputProps {
   /** 尺寸 */

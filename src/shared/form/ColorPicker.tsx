@@ -90,7 +90,7 @@ export interface ColorPickerMessages {
 
 /** 默认中文文案 */
 export const defaultColorPickerMessages: ColorPickerMessages =
-  localizedDefaults({
+  /* @__PURE__ */ localizedDefaults({
     eyedropper: "屏幕取色",
     eyedropperTitle: "取色器（需浏览器支持）",
     hint: "拖动方格与色相条选择颜色",

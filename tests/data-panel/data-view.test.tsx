@@ -193,6 +193,25 @@ describe("DataView", () => {
     expect(h).not.toContain('data-testid="dv-refresh"');
   });
 
+  it("全部按钮关闭时工具栏行不占位", async () => {
+    const h = await html({
+      toolbar: {
+        update: false,
+        remove: false,
+        refresh: false,
+        print: false,
+        import: false,
+        export: false,
+        fullscreen: false,
+        copy: false,
+      },
+    });
+    expect(h).toContain('data-testid="data-view-toolbar"');
+    expect(h).toContain('class="hidden"');
+    expect(h).not.toContain("bg-[rgb(244_246_250)]");
+    expect(h).not.toContain('data-testid="dv-refresh"');
+  });
+
   it("toolbar 可隐藏或禁用工具栏动作", async () => {
     const hidden = await html({
       toolbar: {

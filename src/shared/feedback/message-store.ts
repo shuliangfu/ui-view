@@ -23,7 +23,7 @@ export interface MessageItem {
 }
 
 /** 全局 Message 列表（模块级 `Signal`，`createSignal`） */
-const messageListRef = createSignal<MessageItem[]>([]);
+const messageListRef = /* @__PURE__ */ createSignal<MessageItem[]>([]);
 
 /** 供 MessageContainer 在渲染 getter 内订阅列表 */
 export function messageList(): MessageItem[] {

@@ -54,15 +54,16 @@ export interface ToastMessages {
   liveRegion: string;
 }
 
-export const defaultToastMessages: ToastMessages = localizedDefaults(
-  {
-    liveRegion: "轻提示",
-  },
-  { liveRegion: "Toast" },
-  {
-    liveRegion: "輕提示",
-  },
-);
+export const defaultToastMessages: ToastMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      liveRegion: "轻提示",
+    },
+    { liveRegion: "Toast" },
+    {
+      liveRegion: "輕提示",
+    },
+  );
 
 export interface ToastContainerProps {
   /** 多语言／自定义文案；正文仍由 toast.success/error/… 的 content 传入 */

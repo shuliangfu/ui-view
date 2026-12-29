@@ -149,7 +149,7 @@ export interface RichTextEditorMessages {
 
 /** 默认中文文案 */
 export const defaultRichTextEditorMessages: RichTextEditorMessages =
-  localizedDefaults({
+  /* @__PURE__ */ localizedDefaults({
     placeholder: "输入内容…",
     toolbarAriaLabel: "编辑工具栏",
     sourceTextareaAriaLabel: "HTML 源码",

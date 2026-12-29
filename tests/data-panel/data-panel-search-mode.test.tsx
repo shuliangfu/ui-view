@@ -90,6 +90,25 @@ describe("DataPanel search mode", () => {
       '[data-testid="dp-search-slot"] [data-testid="dp-search"]',
     );
     expect(slot).toBeTruthy();
+    const toolbar = host.querySelector(
+      '[data-testid="data-panel-toolbar"]',
+    );
+    const searchSlot = host.querySelector('[data-testid="dp-search-slot"]');
+    const table = host.querySelector("table");
+    const pager = host.querySelector('[data-testid="dp-pagination"]');
+    const following = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(toolbar).toBeTruthy();
+    expect(table).toBeTruthy();
+    expect(pager).toBeTruthy();
+    expect(
+      toolbar!.compareDocumentPosition(searchSlot!) & following,
+    ).toBe(following);
+    expect(
+      searchSlot!.compareDocumentPosition(table!) & following,
+    ).toBe(following);
+    expect(
+      searchSlot!.compareDocumentPosition(pager!) & following,
+    ).toBe(following);
     expect(host.querySelector('[role="dialog"]')).toBeNull();
     expect(toggle.getAttribute("aria-expanded")).toEqual("true");
     toggle.click();

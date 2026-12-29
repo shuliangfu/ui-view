@@ -54,25 +54,26 @@ export interface TourMessages {
   guide: string;
 }
 
-export const defaultTourMessages: TourMessages = localizedDefaults({
-  next: "下一步",
-  prev: "上一步",
-  finish: "完成",
-  skip: "跳过",
-  guide: "功能引导",
-}, {
-  next: "Next",
-  prev: "Previous",
-  finish: "Finish",
-  skip: "Skip",
-  guide: "Feature tour",
-}, {
-  next: "下一步",
-  prev: "上一步",
-  finish: "完成",
-  skip: "跳過",
-  guide: "功能引導",
-});
+export const defaultTourMessages: TourMessages =
+  /* @__PURE__ */ localizedDefaults({
+    next: "下一步",
+    prev: "上一步",
+    finish: "完成",
+    skip: "跳过",
+    guide: "功能引导",
+  }, {
+    next: "Next",
+    prev: "Previous",
+    finish: "Finish",
+    skip: "Skip",
+    guide: "Feature tour",
+  }, {
+    next: "下一步",
+    prev: "上一步",
+    finish: "完成",
+    skip: "跳過",
+    guide: "功能引導",
+  });
 
 export interface TourProps {
   open?: ControlledOpenInput;

@@ -35,7 +35,7 @@ export interface FloatButtonMessages {
 }
 
 export const defaultFloatButtonMessages: FloatButtonMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       label: "悬浮按钮",
     },

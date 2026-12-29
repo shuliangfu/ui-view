@@ -27,7 +27,7 @@ export interface FloatingPanelMessages {
 }
 
 export const defaultFloatingPanelMessages: FloatingPanelMessages =
-  localizedDefaults(
+  /* @__PURE__ */ localizedDefaults(
     {
       close: "关闭",
     },

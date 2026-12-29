@@ -2,7 +2,9 @@
 /**
  * CodeBlock：maxHeight 限制代码区（含行号）高度，超出可滚动。
  */
+import "./happy-dom-setup.ts";
 import { describe, expect, it } from "@dreamer/test";
+import { mount } from "@dreamer/view";
 import { renderToString } from "@dreamer/view/ssr";
 import { CodeBlock } from "../../src/shared/data-display/CodeBlock.tsx";
 
@@ -38,5 +40,24 @@ describe("CodeBlock maxHeight", () => {
       )),
     );
     expect(h.replace(/:\s+/g, ":")).toContain("max-height:24rem");
+  });
+
+  it("语法包到达后把代码换成 token", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const stop = mount(
+      () => <CodeBlock code="const n = 1;" language="javascript" />,
+      host,
+    );
+    let html = "";
+    for (let i = 0; i < 40; i++) {
+      html = host.querySelector("code")?.innerHTML ?? "";
+      if (html.includes("token")) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(html).toContain("token");
+    expect(host.querySelector("code")?.textContent).toContain("const");
+    stop();
+    host.remove();
   });
 });

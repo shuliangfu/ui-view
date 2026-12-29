@@ -52,7 +52,7 @@ export type FormRule = {
 export type FormValidateTrigger = "change" | "blur" | "submit";
 
 /** 内置规则默认文案 */
-const DEFAULT_MESSAGES = localizedDefaults({
+const DEFAULT_MESSAGES = /* @__PURE__ */ localizedDefaults({
   required: "此项为必填",
   whitespace: "不能为空白字符",
   minString: (n: number) => `至少 ${n} 个字符`,

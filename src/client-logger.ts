@@ -4,4 +4,5 @@
  */
 import { createLogger } from "@dreamer/logger/client";
 
-export const uiViewClientLogger = createLogger();
+/** 未使用 logger 的组件不应因为这行初始化被留在客户端包里。 */
+export const uiViewClientLogger = /* @__PURE__ */ createLogger();

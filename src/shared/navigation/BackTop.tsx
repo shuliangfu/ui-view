@@ -45,15 +45,16 @@ export interface BackTopMessages {
 }
 
 /** 默认中文文案 */
-export const defaultBackTopMessages: BackTopMessages = localizedDefaults(
-  {
-    ariaLabel: "回到顶部",
-  },
-  { ariaLabel: "Back to top" },
-  {
-    ariaLabel: "回到頂部",
-  },
-);
+export const defaultBackTopMessages: BackTopMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      ariaLabel: "回到顶部",
+    },
+    { ariaLabel: "Back to top" },
+    {
+      ariaLabel: "回到頂部",
+    },
+  );
 
 type BackTopEntry = {
   el: HTMLElement;

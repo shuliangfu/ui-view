@@ -25,6 +25,7 @@ import {
   untrack,
 } from "@dreamer/view";
 import { Button, ButtonGroup } from "../basic/Button.tsx";
+import { Spinner } from "../basic/Spinner.tsx";
 import { IconChevronDown } from "../../shared/basic/icons/ChevronDown.tsx";
 import { IconChevronUp } from "../../shared/basic/icons/ChevronUp.tsx";
 import { IconColumns } from "../../shared/basic/icons/Columns.tsx";
@@ -450,6 +451,7 @@ export interface PanelProps {
   /**
    * Toolbar config, or `false` to hide the entire toolbar bar.
    * - `false` → do not render the toolbar (`data-panel-toolbar`) at all
+   * - 没有任何可见按钮、也没有左侧标签时，这一行不占高度
    * - omit / `{}` / Record → Unified toolbar Record (existing behavior)
    * Declared keys: omit show→true, omit disable→false (caller truth).
    * 省略键 → 内置按数据源方法推断（create／update／remove／import 看源上是否有对应方法；view／print／export／columns／density／fullscreen／copy 默认开）。声明键请写明确 true｜false｜object。Undeclared builtins append after declared.
@@ -2346,16 +2348,24 @@ export function DataPanel(props: PanelProps): JSXRenderable {
     }
   };
 
-  const toolbar = (leading?: unknown) =>
-    toolbarHidden && !leading ? null : (
+  const toolbar = (leading?: unknown) => {
+    // toolbar=false 且没有左侧标签：整行不出现。有按钮或标签时才画出工具栏。
+    // 按钮可能事后才 show，空时留一个不占位的壳，避免从 null 长出来插到分页后面。
+    if (toolbarHidden && !leading) return null;
+    const slots = toolbarHidden ? [] : toolbarSlots();
+    const visible = Boolean(leading) || slots.length > 0;
+    return (
       <div
-        class={`${TOOLBAR_BAR_CLS}${
-          leading ? " flex-nowrap! justify-start! items-end! pb-0!" : ""
-        }`}
+        class={visible
+          ? `${TOOLBAR_BAR_CLS}${
+            leading ? " flex-nowrap! justify-start! items-end! pb-0!" : ""
+          }`
+          : "hidden"}
+        {...bool("hidden", !visible)}
         data-testid="data-panel-toolbar"
       >
-        {leading}
-        {!toolbarHidden && (
+        {visible ? leading : null}
+        {slots.length > 0 && (
           <div
             class={`ml-auto min-w-0 max-w-full self-center overflow-x-auto${
               leading ? " pb-2" : ""
@@ -2363,7 +2373,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
             data-dp-tools={key}
           >
             <ButtonGroup attached class="dp-tool-group">
-              {toolbarSlots().map((s) => {
+              {slots.map((s) => {
                 if (s.kind === "custom") {
                   const tip = actionTipText(
                     s.key,
@@ -2399,6 +2409,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
         )}
       </div>
     );
+  };
 
   // ---- 搜索表单（Modal）：提交即搜索，重置即清空
   function currentSearchValues(): Record<string, unknown> {
@@ -3615,10 +3626,12 @@ export function DataPanel(props: PanelProps): JSXRenderable {
               <div
                 class="absolute inset-0 z-10 flex items-center justify-center bg-white/60 dark:bg-slate-900/60"
                 data-testid="dp-loading"
+                aria-busy="true"
               >
-                <span class="animate-pulse text-sm text-slate-500">
-                  {m.loading}
-                </span>
+                <div class="flex flex-col items-center gap-2">
+                  <Spinner size="md" messages={{ loading: m.loading }} />
+                  <span class="text-sm text-slate-500">{m.loading}</span>
+                </div>
               </div>
             )
             : null}
@@ -4747,7 +4760,14 @@ export function DataPanel(props: PanelProps): JSXRenderable {
               return (
                 <>
                   {toolbar}
-                  {searchExpandBar}
+                  {/* 空→有内容的函数子没有占位，更新时会插到数组尾锚（分页之后）。外壳必须一直在工具栏下面。 */}
+                  {searchMode === "expand"
+                    ? (
+                      <div data-testid="dp-search-expand-slot">
+                        {searchExpandBar}
+                      </div>
+                    )
+                    : null}
                   {pageNoticeBar}
                   {pageAlert}
                   {defaultBody}
@@ -4783,7 +4803,13 @@ export function DataPanel(props: PanelProps): JSXRenderable {
                     type={props.tabType}
                   />,
                 )}
-                {searchExpandBar}
+                {searchMode === "expand"
+                  ? (
+                    <div data-testid="dp-search-expand-slot">
+                      {searchExpandBar}
+                    </div>
+                  )
+                  : null}
                 {pageNoticeBar}
                 {pageAlert}
                 <DataChromeTabBody

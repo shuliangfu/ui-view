@@ -22,17 +22,18 @@ export interface TypographyMessages {
   copied: string;
 }
 
-export const defaultTypographyMessages: TypographyMessages = localizedDefaults(
-  {
-    copy: "复制",
-    copied: "已复制",
-  },
-  { copy: "Copy", copied: "Copied" },
-  {
-    copy: "複製",
-    copied: "已複製",
-  },
-);
+export const defaultTypographyMessages: TypographyMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      copy: "复制",
+      copied: "已复制",
+    },
+    { copy: "Copy", copied: "Copied" },
+    {
+      copy: "複製",
+      copied: "已複製",
+    },
+  );
 
 interface TypographyExtras {
   type?: TypographyType;

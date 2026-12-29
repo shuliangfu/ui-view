@@ -51,17 +51,18 @@ export interface MentionsMessages {
 }
 
 /** 默认中文文案 */
-export const defaultMentionsMessages: MentionsMessages = localizedDefaults(
-  {
-    placeholder: "输入 @ 提及",
-    listbox: "提及候选",
-  },
-  { placeholder: "Type @ to mention", listbox: "Mention suggestions" },
-  {
-    placeholder: "輸入 @ 提及",
-    listbox: "提及候選",
-  },
-);
+export const defaultMentionsMessages: MentionsMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      placeholder: "输入 @ 提及",
+      listbox: "提及候选",
+    },
+    { placeholder: "Type @ to mention", listbox: "Mention suggestions" },
+    {
+      placeholder: "輸入 @ 提及",
+      listbox: "提及候選",
+    },
+  );
 
 export interface MentionsProps {
   /** 尺寸，与 {@link import("./Input.tsx").Input} 相同：xs、sm、md、lg */

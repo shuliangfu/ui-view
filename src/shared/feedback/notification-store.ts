@@ -42,7 +42,9 @@ export interface NotificationItem {
   closeAriaLabel?: string;
 }
 
-const notificationListRef = createSignal<NotificationItem[]>([]);
+const notificationListRef = /* @__PURE__ */ createSignal<NotificationItem[]>(
+  [],
+);
 
 /** 供 NotificationContainer 在渲染 getter 内订阅列表 */
 export function notificationList(): NotificationItem[] {

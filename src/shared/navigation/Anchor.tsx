@@ -37,15 +37,16 @@ export interface AnchorMessages {
 }
 
 /** 默认中文文案 */
-export const defaultAnchorMessages: AnchorMessages = localizedDefaults(
-  {
-    navAriaLabel: "锚点导航",
-  },
-  { navAriaLabel: "Anchor navigation" },
-  {
-    navAriaLabel: "錨點導航",
-  },
-);
+export const defaultAnchorMessages: AnchorMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      navAriaLabel: "锚点导航",
+    },
+    { navAriaLabel: "Anchor navigation" },
+    {
+      navAriaLabel: "錨點導航",
+    },
+  );
 
 /** 客户端用「当前路径 + hash」作为 href，避免 SPA 路由把仅 hash 的链接解析成根路径导致跳到首页 */
 function getAnchorHref(hashHref: string): string {

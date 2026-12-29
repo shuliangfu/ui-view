@@ -106,15 +106,16 @@ export interface ScrollListMessages {
 }
 
 /** 默认中文文案 */
-export const defaultScrollListMessages: ScrollListMessages = localizedDefaults(
-  {
-    noMore: "没有更多了",
-  },
-  { noMore: "No more data" },
-  {
-    noMore: "沒有更多了",
-  },
-);
+export const defaultScrollListMessages: ScrollListMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      noMore: "没有更多了",
+    },
+    { noMore: "No more data" },
+    {
+      noMore: "沒有更多了",
+    },
+  );
 
 /**
  * 当前运行时是否具备 `IntersectionObserver`（Hybrid/SSR 的 Deno 侧通常没有）。

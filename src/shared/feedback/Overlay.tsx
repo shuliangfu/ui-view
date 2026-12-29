@@ -27,15 +27,16 @@ export interface OverlayMessages {
   label: string;
 }
 
-export const defaultOverlayMessages: OverlayMessages = localizedDefaults(
-  {
-    label: "遮罩",
-  },
-  { label: "Mask" },
-  {
-    label: "遮罩",
-  },
-);
+export const defaultOverlayMessages: OverlayMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      label: "遮罩",
+    },
+    { label: "Mask" },
+    {
+      label: "遮罩",
+    },
+  );
 
 export interface OverlayProps {
   /** 是否显示：`Signal` / 零参 getter / 布尔快照；嵌套场景常传 `true`（由父级控制挂载） */

@@ -17,11 +17,6 @@ import { localizedDefaults } from "../../locale.ts";
 const prismTokenCssInjectedForDoc: WeakMap<Document, boolean> = new WeakMap();
 
 /**
- * 与 {@link PRISM_TOKEN_CSS} 相同；保留此导出名以免破坏依赖方。
- */
-export const CODE_BLOCK_PRISM_STYLES = PRISM_TOKEN_CSS;
-
-/**
  * 判断是否为可执行 insertBefore 的 DOM 元素节点。
  * 不使用裸 `instanceof HTMLElement`：Deno 等运行时可能没有 HTMLElement 全局，会抛 ReferenceError。
  */
@@ -92,28 +87,29 @@ export interface CodeBlockMessages {
 }
 
 /** 默认中文文案 */
-export const defaultCodeBlockMessages: CodeBlockMessages = localizedDefaults({
-  windowClose: "关闭",
-  windowMinimize: "最小化",
-  windowMaximize: "最大化",
-  copy: "复制",
-  copySuccess: "复制成功",
-  copyFail: "复制失败",
-}, {
-  windowClose: "Close",
-  windowMinimize: "Minimize",
-  windowMaximize: "Maximize",
-  copy: "Copy",
-  copySuccess: "Copied",
-  copyFail: "Copy failed",
-}, {
-  windowClose: "關閉",
-  windowMinimize: "最小化",
-  windowMaximize: "最大化",
-  copy: "複製",
-  copySuccess: "複製成功",
-  copyFail: "複製失敗",
-});
+export const defaultCodeBlockMessages: CodeBlockMessages =
+  /* @__PURE__ */ localizedDefaults({
+    windowClose: "关闭",
+    windowMinimize: "最小化",
+    windowMaximize: "最大化",
+    copy: "复制",
+    copySuccess: "复制成功",
+    copyFail: "复制失败",
+  }, {
+    windowClose: "Close",
+    windowMinimize: "Minimize",
+    windowMaximize: "Maximize",
+    copy: "Copy",
+    copySuccess: "Copied",
+    copyFail: "Copy failed",
+  }, {
+    windowClose: "關閉",
+    windowMinimize: "最小化",
+    windowMaximize: "最大化",
+    copy: "複製",
+    copySuccess: "複製成功",
+    copyFail: "複製失敗",
+  });
 
 export function CodeBlock(props: CodeBlockProps): JSXRenderable {
   const {
@@ -149,21 +145,24 @@ export function CodeBlock(props: CodeBlockProps): JSXRenderable {
   /** 服务端无 DOM，需在 JSX 中直接输出代码文本，供 SSR 可见；客户端由 setCodeRef 替换为高亮结果 */
   /**
    * Prism 高亮仅允许 {@link PRISM_LANG_ALLOW}；未知语言走 textContent。
-   * innerHTML 仅写入 Prism 自产 token HTML。
+   * 语法包异步到达后再把 innerHTML 换成 Prism 自产 token HTML；到达前先铺源码。
    */
   const setCodeRef = (el: unknown) => {
     const codeEl = el as HTMLElement | null;
     if (!codeEl || typeof globalThis.document === "undefined") return;
+    const marked = codeEl as HTMLElement & { _hl?: object };
     if (!PRISM_LANG_ALLOW.has((language ?? "plaintext").toLowerCase())) {
+      marked._hl = undefined;
       codeEl.textContent = code;
       return;
     }
-    const html = highlightPrismCode(code, language);
-    if (html != null) {
-      codeEl.innerHTML = html;
-    } else {
-      codeEl.textContent = code;
-    }
+    const token = {};
+    marked._hl = token;
+    codeEl.textContent = code;
+    void highlightPrismCode(code, language).then((html) => {
+      if (marked._hl !== token || !codeEl.isConnected) return;
+      if (html != null) codeEl.innerHTML = html;
+    });
   };
 
   const handleCopy = () => {

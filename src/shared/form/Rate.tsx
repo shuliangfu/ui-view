@@ -26,15 +26,16 @@ export interface RateMessages {
 }
 
 /** 默认中文文案 */
-export const defaultRateMessages: RateMessages = localizedDefaults(
-  {
-    starLabel: (idx) => `${idx} 星`,
-  },
-  { starLabel: (idx) => `${idx} stars` },
-  {
-    starLabel: (idx) => `${idx} 星`,
-  },
-);
+export const defaultRateMessages: RateMessages =
+  /* @__PURE__ */ localizedDefaults(
+    {
+      starLabel: (idx) => `${idx} 星`,
+    },
+    { starLabel: (idx) => `${idx} stars` },
+    {
+      starLabel: (idx) => `${idx} 星`,
+    },
+  );
 
 export interface RateProps {
   /** 尺寸，与 {@link import("./Input.tsx").Input} 相同：xs、sm、md、lg */
