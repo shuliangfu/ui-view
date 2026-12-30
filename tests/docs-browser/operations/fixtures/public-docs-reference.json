@@ -8979,12 +8979,14 @@
       "examples": [
         "基础 + fit + preview + rounded",
         "fallback / lazy",
+        "avif 失败后换 webp",
         "失败占位 · 宽扁 / 高窄（分两行）"
       ],
       "codes": [
         "import { Image } from \"@dreamer/ui-view/data-display\";\n\n<Image\n  src=\"https://example.com/photo.jpg\"\n  alt=\"示例\"\n  width={200}\n  height={150}\n  fit=\"cover\"\n  preview\n/>",
         "<Image\n  src=\"...\"\n  alt=\"示例图\"\n  width={200}\n  height={150}\n  fit=\"cover\"\n  rounded\n  preview\n/>",
         "<Image\n  src=\"invalid\"\n  alt=\"失败\"\n  width={120}\n  height={120}\n/>\n<!-- 可选 fallbackSrc=\"/static/error.png\" 覆盖内置山水占位图 -->\n<Image\n  src=\"...\"\n  alt=\"lazy\"\n  width={120}\n  height={120}\n  lazy\n  rounded=\"lg\"\n/>",
+        "<Image\n  src=\"https://example.com/photo.avif\"\n  compatSrc=\"https://example.com/photo.webp\"\n  alt=\"兼容回退\"\n  width={120}\n  height={120}\n/>\n<!-- compatSrc 也失败时，才显示 fallbackSrc 或内置占位 -->",
         "<Image\n  src=\"https://invalid-url-404\"\n  alt=\"失败占位 · 横向\"\n  width={320}\n  height={100}\n/>\n<Image\n  src=\"https://invalid-url-404\"\n  alt=\"失败占位 · 纵向\"\n  width={100}\n  height={280}\n/>"
       ],
       "api": [
@@ -9000,7 +9002,13 @@
               "src",
               "string",
               "-",
-              "图片地址"
+              "图片地址，优先加载，例如 avif"
+            ],
+            [
+              "compatSrc",
+              "string",
+              "-",
+              "主图失败后再试一次的兼容地址，例如 webp。也失败才显示 fallbackSrc 或内置占位。空白、与 src 相同或不安全地址时忽略"
             ],
             [
               "alt",
