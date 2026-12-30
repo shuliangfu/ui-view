@@ -1,6 +1,6 @@
 /**
  * Image 图片（View）。
- * 懒加载、占位、预览（点击放大）、object-fit、fallback。
+ * 懒加载、占位、预览（点击放大）、object-fit、两级地址回退与失败占位。
  */
 
 import { twMerge } from "tailwind-merge";
@@ -11,8 +11,15 @@ import { createSignal } from "@dreamer/view";
 export interface ImageProps {
   /** 列表渲染时的 key（用于 map 等场景） */
   key?: string | number;
-  /** 图片地址 */
+  /** 图片地址。优先加载，例如 avif。 */
   src: string;
+  /**
+   * 主图失败后再试一次的兼容地址，例如 webp。
+   * 旧设备解不开主图、或主图本身 404，都会换这张。
+   * 这张也失败，才显示 {@link fallbackSrc} 或内置占位。
+   * 未传、空白、与 `src` 相同，或不安全的地址（`javascript:`、非栅格 `data:`）时不启用。
+   */
+  compatSrc?: string;
   /** 替代文案 */
   alt?: string;
   /** 宽度（px 或 string） */
@@ -60,19 +67,19 @@ const objectFitClasses: Record<NonNullable<ImageProps["fit"]>, string> = {
 };
 
 /**
- * 加载失败时使用的内置占位图（SVG data URI，无网络请求）：**山水剪影 + 纵向撕裂缝**（灰青色系，无红色）。
+ * 加载失败时使用的内置占位图（SVG data URI，无网络请求）：**山水剪影 + 纵向撕裂缝**（浅灰青，无红色）。
  * 未传 `fallbackSrc` 或空串时用本图；非空 `fallbackSrc` 由业务覆盖。
  */
 export const IMAGE_BUILTIN_FALLBACK_SRC: string = "data:image/svg+xml," +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">' +
-      '<rect x="7" y="9" width="66" height="62" rx="8" fill="rgba(148,163,184,0.2)" stroke="#64748b" stroke-width="2.2"/>' +
-      '<rect x="11" y="13" width="58" height="26" rx="3" fill="#a8b8cc"/>' +
-      '<circle cx="56" cy="26" r="6.5" fill="#e2e8f0" opacity="0.95"/>' +
-      '<path d="M11 48 L26 30 L38 38 L54 22 L69 40 V57 H11 Z" fill="#5b6b7f"/>' +
-      '<path d="M11 52 L24 34 L40 44 L58 26 L69 44 V57 H11 Z" fill="#475569"/>' +
-      '<path d="M36 14 L39 22 L34 31 L40 39 L35 48 L39 56 L36 64 L39 72" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>' +
-      '<path d="M35 14 L37 22 L33 31 L38 39 L34 48 L37 56 L35 64 L37 72" fill="none" stroke="#cbd5e1" stroke-width="1.1" stroke-linecap="round" opacity="0.45"/>' +
+      '<rect x="7" y="9" width="66" height="62" rx="8" fill="rgba(203,213,225,0.28)" stroke="#cbd5e1" stroke-width="2.2"/>' +
+      '<rect x="11" y="13" width="58" height="26" rx="3" fill="#e7eef5"/>' +
+      '<circle cx="56" cy="26" r="6.5" fill="#ffffff" opacity="0.95"/>' +
+      '<path d="M11 48 L26 30 L38 38 L54 22 L69 40 V57 H11 Z" fill="#c5d0dc"/>' +
+      '<path d="M11 52 L24 34 L40 44 L58 26 L69 44 V57 H11 Z" fill="#b3c0ce"/>' +
+      '<path d="M36 14 L39 22 L34 31 L40 39 L35 48 L39 56 L36 64 L39 72" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>' +
+      '<path d="M35 14 L37 22 L33 31 L38 39 L34 48 L37 56 L35 64 L37 72" fill="none" stroke="#f8fafc" stroke-width="1.1" stroke-linecap="round" opacity="0.8"/>' +
       "</svg>",
   );
 
@@ -95,10 +102,24 @@ function isSafeFallbackSrc(url: string): boolean {
   return true;
 }
 
+/**
+ * 两张候选图是否同一资源。相对地址按占位源解析后再比，避免 `el.src` 绝对化后对不上。
+ */
+function sameImageResource(a: string, b: string): boolean {
+  if (a === b) return true;
+  try {
+    return new URL(a, "https://ui-view.invalid").href ===
+      new URL(b, "https://ui-view.invalid").href;
+  } catch {
+    return false;
+  }
+}
+
 export function Image(props: ImageProps): JSXRenderable {
   const {
     key: keyProp,
     src,
+    compatSrc,
     alt = "",
     width,
     height,
@@ -130,6 +151,24 @@ export function Image(props: ImageProps): JSXRenderable {
   const errorPlaceholderSrc = isSafeFallbackSrc(userFallbackSrc)
     ? userFallbackSrc
     : IMAGE_BUILTIN_FALLBACK_SRC;
+  const compatCandidate = (() => {
+    if (typeof compatSrc !== "string") return "";
+    const trimmed = compatSrc.trim();
+    if (!trimmed || sameImageResource(trimmed, src)) return "";
+    return isSafeFallbackSrc(trimmed) ? trimmed : "";
+  })();
+  /**
+   * `primary`：正在试 `src`。`compat`：主图已失败，正在试兼容图。
+   * `failed`：两张都失败（或没有兼容图），已换失败占位。
+   */
+  let stage: "primary" | "compat" | "failed" = "primary";
+  /**
+   * 同一次失败会同时走 JSX `onError` 和 ref 上的 `error` 监听。
+   * 置位后这一轮只前进一级，微任务里放开，下一张图的失败才能再进来。
+   */
+  let handlingFailure = false;
+  /** 预览用实际显示成功的那张，旧设备上不要再打开已经失败的 avif。 */
+  let previewSrc = src;
 
   const applyErrorPlaceholder = (el: HTMLImageElement) => {
     if (el.getAttribute("src") !== errorPlaceholderSrc) {
@@ -140,9 +179,42 @@ export function Image(props: ImageProps): JSXRenderable {
   /** 进入失败态并换上占位图；已在 error 时再触发则忽略，避免 onError 抖动。 */
   const enterError = () => {
     if (statusRef.value === "error") return;
+    stage = "failed";
     statusRef.value = "error";
     const el = imgElRef.value;
     if (el) applyErrorPlaceholder(el);
+  };
+
+  /**
+   * 当前这张失败：还有兼容地址就换上，并保持 loading；没有，或兼容图也失败，才占位。
+   * 换地址后若浏览器同步判定这张也是坏的（`complete` 且没有像素），同一轮进入占位。
+   */
+  const advanceFailure = (el: HTMLImageElement) => {
+    if (statusRef.value === "error" || stage === "failed" || handlingFailure) {
+      return;
+    }
+    const failed = el.currentSrc || el.src || "";
+    handlingFailure = true;
+    queueMicrotask(() => {
+      handlingFailure = false;
+    });
+    if (stage === "primary" && compatCandidate) {
+      stage = "compat";
+      previewSrc = compatCandidate;
+      if (!sameImageResource(el.src, compatCandidate)) {
+        el.src = compatCandidate;
+      }
+      if (el.complete && el.naturalWidth <= 0) enterError();
+      return;
+    }
+    if (
+      stage === "compat" && failed &&
+      !sameImageResource(failed, compatCandidate) &&
+      !sameImageResource(failed, el.src)
+    ) {
+      return;
+    }
+    enterError();
   };
 
   /**
@@ -152,9 +224,14 @@ export function Image(props: ImageProps): JSXRenderable {
     if (statusRef.value === "error") return;
     const el = ev.currentTarget as HTMLImageElement;
     if (el.naturalWidth <= 0 && el.naturalHeight <= 0) return;
+    previewSrc = el.currentSrc || el.src || previewSrc;
     statusRef.value = "loaded";
   };
-  const onImgError = () => enterError();
+  const onImgError = (ev: Event) => {
+    const el = ev.currentTarget as HTMLImageElement | null;
+    if (!el) return;
+    advanceFailure(el);
+  };
 
   /** 卸载时摘掉监听并清空 img.src，释放解码位图内存 */
   createEffect(() => {
@@ -178,8 +255,10 @@ export function Image(props: ImageProps): JSXRenderable {
     if (!el || statusRef.value !== "loading") return;
     const settle = () => {
       if (statusRef.value !== "loading") return;
-      if (el.complete && el.naturalWidth > 0) statusRef.value = "loaded";
-      else if (el.complete && el.naturalWidth <= 0) enterError();
+      if (el.complete && el.naturalWidth > 0) {
+        previewSrc = el.currentSrc || el.src || previewSrc;
+        statusRef.value = "loaded";
+      } else if (el.complete && el.naturalWidth <= 0) advanceFailure(el);
     };
     settle();
     const t = setTimeout(settle, 2000);
@@ -211,7 +290,7 @@ export function Image(props: ImageProps): JSXRenderable {
       wrap.setAttribute("aria-modal", "true");
       wrap.setAttribute("role", "dialog");
       const img = globalThis.document.createElement("img");
-      img.src = src;
+      img.src = previewSrc;
       img.alt = alt ?? "";
       img.className = "max-w-full max-h-full object-contain";
       wrap.appendChild(img);

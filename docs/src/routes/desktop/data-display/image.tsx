@@ -18,7 +18,19 @@ interface ApiRow {
 }
 
 const IMAGE_API: ApiRow[] = [
-  { name: "src", type: "string", default: "-", description: "图片地址" },
+  {
+    name: "src",
+    type: "string",
+    default: "-",
+    description: "图片地址，优先加载，例如 avif",
+  },
+  {
+    name: "compatSrc",
+    type: "string",
+    default: "-",
+    description:
+      "主图失败后再试一次的兼容地址，例如 webp。也失败才显示 fallbackSrc 或内置占位。空白、与 src 相同或不安全地址时忽略",
+  },
   { name: "alt", type: "string", default: "-", description: "替代文案" },
   { name: "width", type: "number | string", default: "-", description: "宽度" },
   {
@@ -110,6 +122,23 @@ const exampleFallbackLazy = `<Image
   rounded="lg"
 />`;
 
+/** 主图失败后再试兼容图。两张都失败才进入 fallbackSrc / 内置占位。 */
+const exampleCompat = `<Image
+  src="https://example.com/photo.avif"
+  compatSrc="https://example.com/photo.webp"
+  alt="兼容回退"
+  width={120}
+  height={120}
+/>
+<!-- compatSrc 也失败时，才显示 fallbackSrc 或内置占位 -->`;
+
+/**
+ * 16×16 栅格图。文档示例的主图故意无效，用来停在 compatSrc，
+ * 而不是内置山水占位。SVG data URI 不能当 compatSrc。
+ */
+const COMPAT_PIXEL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mPgL8sjCTGMahjVMHw1AADRzfMB51v/iwAAAABJRU5ErkJggg==";
+
 /** 宽扁 / 高窄容器下内置失败占位（object-contain）演示，供 CodeBlock 展示 */
 const exampleErrorWideAndTall = `<Image
   src="https://invalid-url-404"
@@ -147,9 +176,9 @@ export default function DataDisplayImage() {
       <section>
         <Title level={1}>Image 图片</Title>
         <Paragraph class="mt-2">
-          图片：src、alt、width、height、fit、placeholder、fallback（兼容）、fallbackSrc、lazy、preview、previewDisabled、rounded。
-          加载失败时主图换成内置灰调山水占位（无网络、无「加载失败」条）；非空
-          fallbackSrc 可覆盖。使用 Tailwind v4，支持 light/dark
+          图片：src、compatSrc、alt、width、height、fit、placeholder、fallback（兼容）、fallbackSrc、lazy、preview、previewDisabled、rounded。
+          主图失败时，若传了 compatSrc（例如 avif 解不开或 404 后再试 webp），先换这一张；这一张也失败，才换成内置灰调山水占位（无网络、无「加载失败」条）。非空
+          fallbackSrc 可覆盖占位图。点击预览打开的是实际显示成功的那张。使用 Tailwind v4，支持 light/dark
           主题。下方在线示例使用 picsum.photos，需本机可访问该外网服务。
         </Paragraph>
       </section>
@@ -215,6 +244,29 @@ export default function DataDisplayImage() {
           <CodeBlock
             title="代码示例"
             code={exampleFallbackLazy}
+            language="tsx"
+            showLineNumbers
+            copyable
+            wrapLongLines
+            maxHeight={DOCS_DEMO_CODE_MAX_HEIGHT}
+          />
+        </div>
+
+        <div class="space-y-4">
+          <Title level={3}>avif 失败后换 webp</Title>
+          <Paragraph class="text-sm text-slate-600 dark:text-slate-400">
+            主图地址无效。compatSrc 是一张 16×16 的栅格图，所以这里显示色块。兼容图也失败时，才换成下面的山水占位。
+          </Paragraph>
+          <Image
+            src="https://invalid-url-404/photo.avif"
+            compatSrc={COMPAT_PIXEL}
+            alt="兼容回退"
+            width={120}
+            height={120}
+          />
+          <CodeBlock
+            title="代码示例"
+            code={exampleCompat}
             language="tsx"
             showLineNumbers
             copyable
