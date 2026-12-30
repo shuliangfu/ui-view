@@ -8864,7 +8864,7 @@
               "maskClosable",
               "boolean",
               "true",
-              "点击遮罩是否关闭"
+              "点击遮罩或图片外的空白是否关闭"
             ],
             [
               "keyboard",
@@ -8877,6 +8877,12 @@
               "boolean",
               "true",
               "是否显示底部缩略图"
+            ],
+            [
+              "rounded",
+              "boolean",
+              "true",
+              "打开的图片是否使用 5px 圆角"
             ],
             [
               "transition",

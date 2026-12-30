@@ -1,6 +1,8 @@
 /**
  * ImageViewer 图片查看器（View）。
- * 全屏遮罩内大图查看：多图切换、缩放、旋转、拖动平移、缩略图、键盘与遮罩关闭。
+ * 全屏遮罩内大图查看：多图切换、缩放、旋转、拖动平移、鼠标滚轮缩放、缩略图、键盘与遮罩关闭。
+ * `maskClosable` 默认开启：点击遮罩，或点在位图以外的空白（含缩放、旋转后露出的留白）都会关闭。
+ * `rounded` 默认开启：打开的图片带 5px 圆角，圆角裁在位图上，不裁整块舞台。
  * **变换分层**：平移在外层（无 transition、拖动跟手）；缩放/旋转在内层（CSS transition，工具栏操作有过渡）。
  * 归属数据展示，与 Image 并列。
  *
@@ -269,8 +271,17 @@ export interface ImageViewerProps {
   defaultIndex?: number;
   /** 当前索引变化回调 */
   onIndexChange?: (index: number) => void;
-  /** 点击遮罩是否关闭，默认 true */
+  /**
+   * 点击遮罩或图片外的空白是否关闭，默认 true。
+   * 点在位图上仍是拖动；工具栏、缩略图和按钮不会关掉。
+   * 图片还没解码出尺寸时，空白点击不关闭。
+   */
   maskClosable?: boolean;
+  /**
+   * 打开的图片是否使用 5px 圆角，默认 true。
+   * 圆角贴在位图四角，不贴在整块舞台上。传 false 时为直角。
+   */
+  rounded?: boolean;
   /** 是否支持 Esc 关闭、左右键切换，默认 true */
   keyboard?: boolean;
   /** 是否显示底部缩略图，默认 true（多图时） */
@@ -352,6 +363,67 @@ export const defaultImageViewerMessages: ImageViewerMessages =
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 4;
 const SCALE_STEP = 0.25;
+/** 一个鼠标滚轮齿距大约是 100 CSS 像素，对应工具栏的一步 {@link SCALE_STEP}。 */
+const WHEEL_NOTCH_PX = 100;
+
+/**
+ * 滚轮缩放后的比例。向下滚缩小，向上滚放大；触控板的小 `deltaY` 按比例走，不按整步跳。
+ *
+ * @param scale - 当前比例
+ * @param deltaY - `WheelEvent.deltaY`，向下为正
+ * @param deltaMode - 0 像素、1 行、2 页
+ * @returns 夹在 {@link MIN_SCALE} 与 {@link MAX_SCALE} 之间的新比例
+ */
+function viewerScaleAfterWheel(
+  scale: number,
+  deltaY: number,
+  deltaMode: number,
+): number {
+  let dy = deltaY;
+  if (deltaMode === 1) dy *= 40;
+  if (deltaMode === 2) dy *= 800;
+  if (dy === 0) return scale;
+  const next = scale - (dy / WHEEL_NOTCH_PX) * SCALE_STEP;
+  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, next));
+}
+
+/**
+ * 以光标为中心缩放时补上的平移。外层是 translate，内层绕中心 scale，
+ * 所以光标相对缩放中心的偏移要按比例差挪回去。
+ *
+ * @param pan - 当前平移
+ * @param scale - 缩放前的比例
+ * @param next - 缩放后的比例
+ * @param clientX - 光标横坐标
+ * @param clientY - 光标纵坐标
+ * @param originX - 缩放中心横坐标（变换后的元素中心）
+ * @param originY - 缩放中心纵坐标
+ * @returns 新的平移
+ */
+function viewerPanForWheelZoom(
+  pan: { x: number; y: number },
+  scale: number,
+  next: number,
+  clientX: number,
+  clientY: number,
+  originX: number,
+  originY: number,
+): { x: number; y: number } {
+  if (next === scale || scale === 0) return pan;
+  const ratio = next / scale;
+  return {
+    x: pan.x + (clientX - originX) * (1 - ratio),
+    y: pan.y + (clientY - originY) * (1 - ratio),
+  };
+}
+
+/** 工具栏、缩略图和表单控件上的滚轮留给它们自己，不拿去缩放主图。 */
+function viewerWheelHitsChrome(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return target.closest(
+    "button, a, input, textarea, select, [data-image-viewer-chrome]",
+  ) != null;
+}
 const ROTATE_STEP = 90;
 
 /**
@@ -425,6 +497,97 @@ function viewerObjectContainRect(
   const offX = (cw - drawW) / 2;
   const offY = (ch - drawH) / 2;
   return { drawW, drawH, offX, offY };
+}
+
+/** 点击相对 object-contain 位图的位置。尺寸无效时为 unknown，不能当成空白关掉。 */
+export type ViewerContainHit = "bitmap" | "blank" | "unknown";
+
+/**
+ * 判断视口上的点是否落在 `object-fit: contain` 的位图里。
+ * 布局盒中心是 scale / rotate 的原点，平移已经含在这个中心里。
+ * CSS `rotate` 顺时针；先按比例还原，再按顺时针的逆变换回到布局坐标。
+ *
+ * @param layoutW - 未变换的布局宽度（`offsetWidth`）
+ * @param layoutH - 未变换的布局高度
+ * @param naturalW - 图片 `naturalWidth`
+ * @param naturalH - 图片 `naturalHeight`
+ * @param scale - 当前缩放，须大于 0
+ * @param rotationDeg - 当前顺时针角度
+ * @param originX - 变换中心的视口横坐标
+ * @param originY - 变换中心的视口纵坐标
+ * @param clientX - 点击横坐标
+ * @param clientY - 点击纵坐标
+ */
+export function viewerContainHit(
+  layoutW: number,
+  layoutH: number,
+  naturalW: number,
+  naturalH: number,
+  scale: number,
+  rotationDeg: number,
+  originX: number,
+  originY: number,
+  clientX: number,
+  clientY: number,
+): ViewerContainHit {
+  if (
+    !(layoutW > 0) || !(layoutH > 0) || !(naturalW > 0) || !(naturalH > 0) ||
+    !(scale > 0) ||
+    !Number.isFinite(rotationDeg) ||
+    !Number.isFinite(originX) || !Number.isFinite(originY) ||
+    !Number.isFinite(clientX) || !Number.isFinite(clientY)
+  ) {
+    return "unknown";
+  }
+  const fitted = viewerObjectContainRect(layoutW, layoutH, naturalW, naturalH);
+  const rad = (rotationDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const dx = (clientX - originX) / scale;
+  const dy = (clientY - originY) / scale;
+  const localX = dx * cos + dy * sin + layoutW / 2;
+  const localY = -dx * sin + dy * cos + layoutH / 2;
+  const onBitmap = localX >= fitted.offX &&
+    localX <= fitted.offX + fitted.drawW &&
+    localY >= fitted.offY &&
+    localY <= fitted.offY + fitted.drawH;
+  return onBitmap ? "bitmap" : "blank";
+}
+
+/** 打开的图片默认圆角（像素）。贴在 contain 后的位图上，不是整块舞台。 */
+const VIEWER_IMAGE_RADIUS_PX = 5;
+
+/**
+ * 主图铺满舞台并用 `object-fit: contain` 时，位图的圆角裁切。
+ * 直接给 `img` 写 `border-radius` 只会圆舞台四角，圆不到照片。
+ * 半径不大于 0，或还不知道尺寸时返回空字符串。
+ *
+ * @param layoutW - 未变换的布局宽度
+ * @param layoutH - 未变换的布局高度
+ * @param naturalW - 图片 `naturalWidth`
+ * @param naturalH - 图片 `naturalHeight`
+ * @param radiusPx - 圆角半径（像素）
+ * @returns `clip-path` 的 `inset(...)` 值；不裁切时为空字符串
+ */
+export function viewerImageClipPath(
+  layoutW: number,
+  layoutH: number,
+  naturalW: number,
+  naturalH: number,
+  radiusPx: number,
+): string {
+  if (
+    !(radiusPx > 0) || !(layoutW > 0) || !(layoutH > 0) ||
+    !(naturalW > 0) || !(naturalH > 0)
+  ) {
+    return "";
+  }
+  const fitted = viewerObjectContainRect(layoutW, layoutH, naturalW, naturalH);
+  const top = fitted.offY;
+  const right = Math.max(0, layoutW - fitted.offX - fitted.drawW);
+  const bottom = Math.max(0, layoutH - fitted.offY - fitted.drawH);
+  const left = fitted.offX;
+  return `inset(${top}px ${right}px ${bottom}px ${left}px round ${radiusPx}px)`;
 }
 
 /**
@@ -519,6 +682,8 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
    * 外层：仅 `translate`，与拖动平移绑定，**不设 transition**，避免拖拽跟手变「橡皮筋」。
    */
   const transformLayerRef = createRef<HTMLDivElement>(null);
+  /** 全屏对话框，滚轮监听绑在这里，避免被动监听无法 `preventDefault`。 */
+  const dialogRef = createRef<HTMLDivElement>(null);
   /**
    * 内层：仅 `scale` + `rotate`，带 CSS transition，工具栏放大/缩小/旋转有过渡；`pointer-events-none` 使点击穿透到外层以便拖移。
    */
@@ -700,12 +865,72 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
     positionRef.value = { x: 0, y: 0 };
   };
 
-  const handleImagePointerDown = useImagePan(
+  const panImage = useImagePan(
     () => positionRef.value,
     (v) => {
       positionRef.value = v;
     },
   );
+
+  /** 当前叠在上面、且还在文档里的那张主图。 */
+  const shownMainImage = (): HTMLImageElement | null => {
+    const list = [mainImg0Ref.current, mainImg1Ref.current].filter((
+      img,
+    ): img is HTMLImageElement => img != null && img.isConnected);
+    if (list.length === 0) return null;
+    let best = list[0];
+    let bestOpacity = -1;
+    for (const img of list) {
+      const opacity = Number.parseFloat(img.style.opacity || "1");
+      const score = Number.isFinite(opacity) ? opacity : 1;
+      if (score >= bestOpacity) {
+        best = img;
+        bestOpacity = score;
+      }
+    }
+    return best;
+  };
+
+  /**
+   * 点在位图外的空白时关闭。尺寸还不知道时不关，避免图还没解码就把整片舞台当成空白。
+   *
+   * @returns 已经因此关闭
+   */
+  const closeIfBlankPointer = (e: PointerEvent): boolean => {
+    if (props.maskClosable === false) return false;
+    if (e.pointerType === "mouse" && e.button !== 0) return false;
+    if (viewerWheelHitsChrome(e.target)) return false;
+    const img = shownMainImage();
+    if (img == null) return false;
+    const rect = img.getBoundingClientRect();
+    const hit = viewerContainHit(
+      img.offsetWidth,
+      img.offsetHeight,
+      img.naturalWidth,
+      img.naturalHeight,
+      scaleRef.value,
+      rotationRef.value,
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2,
+      e.clientX,
+      e.clientY,
+    );
+    if (hit !== "blank") return false;
+    e.preventDefault();
+    onClose?.();
+    return true;
+  };
+
+  const handleImagePointerDown = (e: PointerEvent) => {
+    if (closeIfBlankPointer(e)) return;
+    panImage(e);
+  };
+
+  /** 舞台内边距，或放大后伸到平移层外面的区域。子节点上的事件留给主图自己判断。 */
+  const handleStagePointerDown = (e: PointerEvent) => {
+    if (e.target !== e.currentTarget) return;
+    closeIfBlankPointer(e);
+  };
 
   const handleMaskClick = (e: Event) => {
     if (e.target === e.currentTarget && (props.maskClosable ?? true)) {
@@ -831,6 +1056,33 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
   });
 
   /**
+   * 把 5px 圆角裁到 contain 后的位图上。尺寸还没有时不改已有裁切，避免布局未完成时把圆角清掉。
+   */
+  const applyMainImageClips = () => {
+    const mount = mainImageMountRef.current;
+    if (mount == null || !mount.isConnected) return;
+    const layoutW = mount.clientWidth;
+    const layoutH = mount.clientHeight;
+    const radius = props.rounded === false ? 0 : VIEWER_IMAGE_RADIUS_PX;
+    for (const img of [mainImg0Ref.current, mainImg1Ref.current]) {
+      if (img == null || !img.isConnected) continue;
+      if (radius === 0) {
+        img.style.clipPath = "";
+        continue;
+      }
+      if (!(layoutW > 0) || !(layoutH > 0)) continue;
+      if (!(img.naturalWidth > 0) || !(img.naturalHeight > 0)) continue;
+      img.style.clipPath = viewerImageClipPath(
+        layoutW,
+        layoutH,
+        img.naturalWidth,
+        img.naturalHeight,
+        radius,
+      );
+    }
+  };
+
+  /**
    * 主图双缓冲：下一 URL 先写在「底」层 `img` 上解码，完成后再切换叠放，避免单图改 `src` 的中间空白帧。
    */
   createEffect(() => {
@@ -929,6 +1181,7 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
         hidden.style.opacity = "0";
         hidden.style.zIndex = "1";
         lastCommittedDisplayIndexRef.current = getDisplayIndex();
+        applyMainImageClips();
         return;
       }
 
@@ -948,6 +1201,7 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
         hidden.style.opacity = "0";
         hidden.style.zIndex = "1";
         lastCommittedDisplayIndexRef.current = getDisplayIndex();
+        applyMainImageClips();
         return;
       }
 
@@ -1321,6 +1575,9 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
         overlay.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
         overlay.style.pointerEvents = "none";
         overlay.style.overflow = "hidden";
+        if (props.rounded !== false) {
+          overlay.style.borderRadius = `${VIEWER_IMAGE_RADIUS_PX}px`;
+        }
 
         const totalCells = rows * cols;
         const order = Array.from({ length: totalCells }, (_, i) => i);
@@ -1410,6 +1667,7 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
       const onReady = (instantSwap: boolean) => {
         if (decodedOnce) return;
         decodedOnce = true;
+        applyMainImageClips();
         tryDecodeAndSwap(instantSwap);
       };
 
@@ -1453,6 +1711,7 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
   const buildImageViewerShell = () => {
     return (
       <div
+        ref={dialogRef}
         class={twMerge(
           "fixed inset-0 flex flex-col bg-transparent",
           className,
@@ -1532,6 +1791,9 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
             left: "0",
             zIndex: 1,
           }}
+          onPointerDown={handleStagePointerDown as unknown as (
+            e: Event,
+          ) => void}
         >
           <div
             ref={transformLayerRef}
@@ -1587,7 +1849,10 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
           </div>
         </div>
 
-        <div class="absolute bottom-0 left-0 right-0 z-20 flex items-center justify-center gap-2 py-3 px-4 bg-black/60 backdrop-blur-sm">
+        <div
+          data-image-viewer-chrome=""
+          class="absolute bottom-0 left-0 right-0 z-20 flex items-center justify-center gap-2 py-3 px-4 bg-black/60 backdrop-blur-sm"
+        >
           <button
             type="button"
             aria-label={m.zoomIn}
@@ -1648,6 +1913,7 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
         {hasMultipleImages() && (
           <div
             ref={thumbnailStripMountRef}
+            data-image-viewer-chrome=""
             class="absolute bottom-14 left-0 right-0 z-10 min-h-0 pointer-events-auto flex justify-center"
             aria-hidden={!showThumbnails}
           >
@@ -1693,13 +1959,117 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
       mainImg0Ref.current = null;
       mainImg1Ref.current = null;
       mainImageMountRef.current = null;
+      dialogRef.current = null;
     });
-    /**
-     * 同一次 flush 里，写 src 的 effect 已经跑完（可能对着旧节点早退）。
-     * 新 img 在上面的 createPortal 里同步插入，这里再同步一次，地址才在当前文档里。
-     */
     globalThis.queueMicrotask(() => {
       mainBufferSyncRef.current();
+    });
+  });
+
+  /**
+   * 打开后把圆角裁到当前位图上，并在图片解码或舞台尺寸变化时重算。
+   * 注册在 Portal 之后，节点还没插上时用微任务重试。
+   */
+  createEffect(() => {
+    if (!isOpen()) return;
+    let detach = () => {};
+    let cancelled = false;
+    let tries = 0;
+    const arm = () => {
+      if (cancelled) return;
+      const mount = mainImageMountRef.current;
+      const a = mainImg0Ref.current;
+      const b = mainImg1Ref.current;
+      if (
+        mount == null || !mount.isConnected || a == null || !a.isConnected ||
+        b == null || !b.isConnected
+      ) {
+        if (tries++ < 8) globalThis.queueMicrotask(arm);
+        return;
+      }
+      applyMainImageClips();
+      const onLoad = () => applyMainImageClips();
+      a.addEventListener("load", onLoad);
+      b.addEventListener("load", onLoad);
+      const win = globalThis.window;
+      const onResize = () => applyMainImageClips();
+      win?.addEventListener("resize", onResize);
+      let observer: ResizeObserver | undefined;
+      if (typeof ResizeObserver !== "undefined") {
+        observer = new ResizeObserver(() => applyMainImageClips());
+        observer.observe(mount);
+      }
+      detach = () => {
+        a.removeEventListener("load", onLoad);
+        b.removeEventListener("load", onLoad);
+        win?.removeEventListener("resize", onResize);
+        observer?.disconnect();
+      };
+    };
+    arm();
+    onCleanup(() => {
+      cancelled = true;
+      detach();
+    });
+  });
+
+  /**
+   * 打开时在对话框上听滚轮：向上放大、向下缩小，并以光标为中心。
+   * 必须 `{ passive: false }`，否则页面或浏览器会把滚轮收走。
+   * 注册在 Portal 之后，这样同一次打开时节点已经插上。
+   */
+  createEffect(() => {
+    if (!isOpen()) return;
+    let detach = () => {};
+    let cancelled = false;
+    let tries = 0;
+    const arm = () => {
+      if (cancelled) return;
+      const dialog = dialogRef.current;
+      if (dialog == null || !dialog.isConnected) {
+        if (tries++ < 8) globalThis.queueMicrotask(arm);
+        return;
+      }
+      let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
+      const onWheel = (e: WheelEvent) => {
+        if (viewerWheelHitsChrome(e.target)) return;
+        const scale = untrack(() => scaleRef.value);
+        const next = viewerScaleAfterWheel(scale, e.deltaY, e.deltaMode);
+        e.preventDefault();
+        if (next === scale) return;
+        const inner = transformInnerRef.current;
+        if (inner != null) inner.style.transition = "none";
+        const rect = inner?.getBoundingClientRect();
+        const originX = rect == null ? e.clientX : rect.left + rect.width / 2;
+        const originY = rect == null ? e.clientY : rect.top + rect.height / 2;
+        const pan = untrack(() => positionRef.value);
+        positionRef.value = viewerPanForWheelZoom(
+          pan,
+          scale,
+          next,
+          e.clientX,
+          e.clientY,
+          originX,
+          originY,
+        );
+        scaleRef.value = next;
+        if (timer !== undefined) globalThis.clearTimeout(timer);
+        timer = globalThis.setTimeout(() => {
+          timer = undefined;
+          const el = transformInnerRef.current;
+          if (el != null) el.style.removeProperty("transition");
+        }, 120);
+      };
+      dialog.addEventListener("wheel", onWheel, { passive: false });
+      detach = () => {
+        dialog.removeEventListener("wheel", onWheel);
+        if (timer !== undefined) globalThis.clearTimeout(timer);
+      };
+    };
+    arm();
+    onCleanup(() => {
+      cancelled = true;
+      detach();
     });
   });
 
