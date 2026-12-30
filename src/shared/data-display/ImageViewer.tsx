@@ -6,9 +6,10 @@
  *
  * **打开态与 {@link Modal} 对齐**：`open` 支持 `boolean`、零参 getter 或 **`Signal<boolean>`**（`createSignal` 返回值，推荐 `open={sig}`），
  * 勿仅依赖 `open={sig.value}` 在 Hybrid/函数槽 patch 下可能不触发子树更新。
- * **全屏壳**：有真实 `document.body` 时用 {@link createPortal} 挂到 `body`（`z-index` 1050，高于文档站顶栏 `z-50` 与主栏 `relative z-10` 叠层）；父级槽位返回隐藏 `span` 占位，避免被 `overflow` / 层叠上下文裁切或压住关闭钮与遮罩。
+ * **全屏壳**：有真实 `document.body` 时用 {@link createPortal} 挂到 `body`。`position` / `inset` / `z-index` 写在行内，不依赖 Tailwind 是否扫到本文件。层叠取有符号 32 位上限，盖过页面顶栏、`position: sticky` 和浮层。遮罩默认 85% 黑，背后页面隐约可见；主图铺满视口，顶栏不会压住位图。
  * **关闭态**：有 `body` 时占槽与 {@link Modal}、Hybrid 约定一致；无 `body`（纯 SSR）时内联 {@link Show}，关闭为 `null`。
  * 勿在组件顶层 `open === false` 时提前 `return` 跳过 `createEffect`/`createRenderEffect` 注册；「是否挂 Portal」须无条件注册 `createRenderEffect`，在 effect 内再读 `isOpen()`。
+ * **再次打开**：Portal 会新建 `img`，对象 ref 在卸载后仍指向已脱离文档的旧节点。写 `src` 的 effect 比 Portal 先跑，必须确认节点仍 `isConnected`，否则地址写在旧节点上，新图一直空白。
  * **根返回值**：与 `view/examples` 相册一致，用 {@link Show} 包一层 `when={isOpen}`，勿再 `return () => …` 整段 getter（易与父级 `insert` 的响应式子叠出卡死）；缩放/平移用 {@link createMemo} + `style`（同相册 `previewStyle`），勿用 `createRenderEffect` 写 `ref.style`。
  * **勿在根 getter 里读 `currentIndex` / 主图 `src`**：否则每次切图整棵 `fixed` 壳重算，主图与缩略图会一起闪断；主图/缩略条/张数指示应挂在占位节点上，由 **JSX 函数子**（`{() => …}`，运行时与 `insert` 同源）单独订阅，避免与外壳同一渲染节拍。
  * **为何单 `img` 改 `src` 会「先空再出」**：浏览器在赋值新 URL 后会立刻释放旧位图，新图未 `load/decode` 前没有像素可画；主图用双缓冲预载到底层再切换叠放。缩略条若 getter 订阅了当前索引，会整行 DOM 重挂载，小图也会闪；结构只跟列表走、高亮单独改 `class`。
@@ -353,8 +354,11 @@ const MAX_SCALE = 4;
 const SCALE_STEP = 0.25;
 const ROTATE_STEP = 90;
 
-/** 全屏层 z-index，高于文档站顶栏 z-50 与 Modal 内容区 */
-const IMAGE_VIEWER_Z = 1050;
+/**
+ * 全屏层 z-index。与 Toast / Message 相同，取有符号 32 位上限，
+ * 高于页面顶栏、选择器浮层（100000）和加载遮罩（99999）。
+ */
+const IMAGE_VIEWER_Z = 2147483647;
 
 /**
  * 主图叠化时长（毫秒）：略长以便肉眼分辨叠化；新图在上 `opacity 0→1` 盖在旧图之上，旧图保持不透明以免透出黑底。
@@ -551,6 +555,11 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
    * 上一次主图切换**完成**后的索引；用于 `slide` 在环形列表上算最短滑动方向。
    */
   const lastCommittedDisplayIndexRef = { current: null as number | null };
+  /**
+   * 主图缓冲同步函数。Portal 在本次 flush 里后挂上，写 `src` 的 effect 可能已经对着旧节点返回；
+   * 挂载后再通过这里踢一次，让地址落到当前仍连接的 `img`。
+   */
+  const mainBufferSyncRef: { current: () => void } = { current: () => {} };
 
   /**
    * 当前应展示的主图地址：打开且列表非空时取 {@link getDisplayIndex} 对应项，否则空串（不渲染 `img`）。
@@ -860,8 +869,9 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
     void resolvedTransition();
 
     /**
-     * 首次打开时副作用可能早于 `<img>` 的 ref 回调：双缓冲节点仍为 `null` 时若直接 `return`，
-     * 依赖未变则 effect 不会重跑，主图 `src` 永远不会被写入。用微任务有限重试，待 DOM 就绪后再同步。
+     * 首次打开时副作用可能早于 `<img>` 的 ref 回调。关闭后再打开时，对象 ref 仍指着已卸载的 img
+     * （`insert` 不清 ref），而本 effect 比 Portal 先跑：若把 `src` 写进这些脱离文档的节点就 return，
+     * 新 Portal 里的 img 会一直空着。`null` 或未连接都视为还没就绪，用微任务有限重试。
      */
     let mainBufferSwapRetries = 0;
     const MAIN_BUFFER_SWAP_MAX_RETRIES = 64;
@@ -869,7 +879,9 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
       if (!isOpen()) return;
       const a = mainImg0Ref.current;
       const b = mainImg1Ref.current;
-      if (a == null || b == null) {
+      if (
+        a == null || b == null || !a.isConnected || !b.isConnected
+      ) {
         if (mainBufferSwapRetries < MAIN_BUFFER_SWAP_MAX_RETRIES) {
           mainBufferSwapRetries++;
           globalThis.queueMicrotask(runMainBufferSwap);
@@ -1217,8 +1229,8 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
       };
 
       /**
-       * 小方格（马赛克）渐入：叠层用预载 `img`（`hidden`）的 **布局盒**（`offsetLeft/Top/Width/Height`）定位，
-       * 与浏览器在 `max-h-[calc(100vh-12rem)]` 等约束下的真实尺寸一致，避免公式 `contain` 与布局亚像素差导致「先略小再放大」。
+       * 小方格（马赛克）渐入。主图铺满舞台并用 `object-fit: contain`，元素盒等于容器，位图在盒内留白。
+       * 格子盖住 contain 后的位图；用 `offsetWidth` 会把格子铺进留白。
        */
       const finishSwapMosaic = () => {
         if (g !== mainSwapGenRef.current) return;
@@ -1270,22 +1282,23 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
 
         const cols = VIEWER_MOSAIC_COLS;
         const rows = VIEWER_MOSAIC_ROWS;
-        /** 与 `hidden` 实际排版盒一致（含 `maxHeight` 等与父盒不同的约束） */
-        let offX = hidden.offsetLeft;
-        let offY = hidden.offsetTop;
-        let drawW = hidden.offsetWidth;
-        let drawH = hidden.offsetHeight;
-        if (drawW < 2 || drawH < 2) {
-          const fb = viewerObjectContainRect(
-            mw,
-            mh,
-            hidden.naturalWidth,
-            hidden.naturalHeight,
-          );
-          offX = fb.offX;
-          offY = fb.offY;
-          drawW = fb.drawW;
-          drawH = fb.drawH;
+        const nw = hidden.naturalWidth;
+        const nh = hidden.naturalHeight;
+        let offX: number;
+        let offY: number;
+        let drawW: number;
+        let drawH: number;
+        if (nw > 0 && nh > 0) {
+          const fitted = viewerObjectContainRect(mw, mh, nw, nh);
+          offX = fitted.offX;
+          offY = fitted.offY;
+          drawW = fitted.drawW;
+          drawH = fitted.drawH;
+        } else {
+          offX = hidden.offsetLeft;
+          offY = hidden.offsetTop;
+          drawW = hidden.offsetWidth;
+          drawH = hidden.offsetHeight;
         }
         if (drawW < 2 || drawH < 2) {
           finishSwapInstant();
@@ -1430,6 +1443,7 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
       }
     };
 
+    mainBufferSyncRef.current = runMainBufferSwap;
     runMainBufferSwap();
   });
 
@@ -1443,18 +1457,34 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
           "fixed inset-0 flex flex-col bg-transparent",
           className,
         )}
-        style={{ zIndex: IMAGE_VIEWER_Z }}
+        style={{
+          position: "fixed",
+          top: "0",
+          right: "0",
+          bottom: "0",
+          left: "0",
+          zIndex: IMAGE_VIEWER_Z,
+        }}
         role="dialog"
         aria-modal="true"
         aria-label={m.dialog}
         tabIndex={-1}
       >
-        {/* 全屏遮罩：默认约 80%～85% 黑，背后页面只隐约可见；`maskClass` 可覆盖 */}
+        {/* 全屏遮罩：默认约 85% 黑，背后页面隐约可见；`maskClass` 可覆盖 */}
         <div
           class={twMerge(
-            "absolute inset-0 z-0 bg-black/90 dark:bg-black/85",
-            maskClass,
+            "absolute inset-0 z-0",
+            maskClass ? maskClass : "bg-black/85",
           )}
+          style={maskClass ? { position: "absolute", inset: "0", zIndex: 0 } : {
+            position: "absolute",
+            top: "0",
+            right: "0",
+            bottom: "0",
+            left: "0",
+            zIndex: 0,
+            backgroundColor: "rgba(0, 0, 0, 0.85)",
+          }}
           onClick={handleMaskClick as unknown as (e: Event) => void}
           aria-hidden
         />
@@ -1492,11 +1522,21 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
           </button>
         )}
 
-        <div class="flex-1 flex w-full min-w-0 items-center justify-center min-h-0 p-4 pt-14 pb-24 overflow-hidden">
+        <div
+          class="absolute inset-0 z-[1] flex h-full w-full min-h-0 min-w-0 items-center justify-center p-4 pt-14 pb-24 overflow-hidden"
+          style={{
+            position: "absolute",
+            top: "0",
+            right: "0",
+            bottom: "0",
+            left: "0",
+            zIndex: 1,
+          }}
+        >
           <div
             ref={transformLayerRef}
             style={viewerTranslateStyle}
-            class="flex w-full min-w-0 max-w-full min-h-0 items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none will-change-transform"
+            class="flex h-full w-full min-h-0 min-w-0 max-w-full items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none will-change-transform"
             onPointerDown={handleImagePointerDown as unknown as (
               e: Event,
             ) => void}
@@ -1507,27 +1547,25 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
               ref={transformInnerRef}
               style={viewerInnerTransformStyle}
               class={twMerge(
-                "flex w-full min-w-0 max-w-full items-center justify-center origin-center pointer-events-none select-none touch-none will-change-transform",
+                "flex h-full w-full min-h-0 min-w-0 max-w-full items-center justify-center origin-center pointer-events-none select-none touch-none will-change-transform",
                 viewerImagePrefersReducedMotion()
                   ? "transition-none"
                   : "transition-transform duration-240 ease-in-out motion-reduce:transition-none",
               )}
             >
-              {/* 双 `img` 叠放：预载后叠化（`fade`）或瞬时换层；单图改 `src` 不经此双缓冲 */}
+              {/* 双 `img` 铺满舞台，object-contain 把整张位图放进盒子，避免 auto 尺寸被 overflow 裁掉 */}
               <div
                 ref={mainImageMountRef}
-                class="relative w-full min-w-0 min-h-[50vh] max-w-full overflow-hidden flex items-center justify-center pointer-events-none"
-                style={{ maxHeight: "calc(100vh - 12rem)" }}
+                class="relative h-full w-full min-h-0 min-w-0 max-w-full overflow-hidden flex items-center justify-center pointer-events-none"
               >
                 <img
                   ref={mainImg0Ref}
                   alt=""
-                  class="absolute max-w-full max-h-full w-auto h-auto object-contain pointer-events-none select-none"
+                  class="absolute inset-0 h-full w-full max-h-full max-w-full object-contain pointer-events-none select-none"
                   draggable={false}
                   loading="eager"
                   decoding="async"
                   style={{
-                    maxHeight: "calc(100vh - 12rem)",
                     opacity: 1,
                     zIndex: 2,
                   }}
@@ -1535,12 +1573,11 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
                 <img
                   ref={mainImg1Ref}
                   alt=""
-                  class="absolute max-w-full max-h-full w-auto h-auto object-contain pointer-events-none select-none"
+                  class="absolute inset-0 h-full w-full max-h-full max-w-full object-contain pointer-events-none select-none"
                   draggable={false}
                   loading="eager"
                   decoding="async"
                   style={{
-                    maxHeight: "calc(100vh - 12rem)",
                     opacity: 0,
                     zIndex: 1,
                   }}
@@ -1644,7 +1681,25 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
     if (!openNow || portalHost == null) return;
     const root = createPortal(() => buildImageViewerShell(), portalHost);
     onCleanup(() => {
+      viewerRemoveMosaicOverlays(mainImageMountRef.current);
       root.unmount();
+      /**
+       * 对象 ref 不会随 Portal 卸载清空。留着旧节点的话，下次打开写 src 的 effect
+       * 会先于新 Portal 执行，把地址写进已脱离文档的 img。
+       */
+      mainSwapGenRef.current += 1;
+      mainViewTopSlotRef.current = 0;
+      lastCommittedDisplayIndexRef.current = null;
+      mainImg0Ref.current = null;
+      mainImg1Ref.current = null;
+      mainImageMountRef.current = null;
+    });
+    /**
+     * 同一次 flush 里，写 src 的 effect 已经跑完（可能对着旧节点早退）。
+     * 新 img 在上面的 createPortal 里同步插入，这里再同步一次，地址才在当前文档里。
+     */
+    globalThis.queueMicrotask(() => {
+      mainBufferSyncRef.current();
     });
   });
 
