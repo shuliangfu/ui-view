@@ -92,8 +92,8 @@ describe("Dialog Overlay written", () => {
             expect(await yes.isDisabled()).toBe(false);
             expect(await no.isDisabled()).toBe(false);
             expect(await yes.getAttribute("aria-busy")).toBe(null);
-            expect((await bounds(yes)).x).toBeLessThan((await bounds(no)).x);
-            near((await bounds(yes)).y, (await bounds(no)).y);
+            expect((await bounds(no)).x).toBeLessThan((await bounds(yes)).x);
+            near((await bounds(no)).y, (await bounds(yes)).y);
             near((await bounds(box(d))).width, Math.min(520, width - 32));
             await d.getByText(demo.content, { exact: true }).click({
               delay: 180,

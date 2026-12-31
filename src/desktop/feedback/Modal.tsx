@@ -218,7 +218,7 @@ export interface ModalProps {
    * 仅在使用 `src` 时生效。
    */
   sandbox?: string | false;
-  /** 底部区域：传 VNode 或 null 不显示；不传时默认无 footer。可传 `() => VNode` 零参 getter（与 children 相同，随 signal 更新）。自定义「确定／取消」脚时请 **确定在左、取消在右**（与 Dialog／Popconfirm 一致）。 */
+  /** 底部区域：传 VNode 或 null 不显示；不传时默认无 footer。可传 `() => VNode` 零参 getter（与 children 相同，随 signal 更新）。自定义「确定／取消」脚时请 **取消在左、确定在右**（与 Dialog／Popconfirm 一致）。 */
   footer?: unknown;
   /**
    * 底栏高度，形态与 {@link ModalProps.titleHeight} 相同。未传时保持默认内边距。

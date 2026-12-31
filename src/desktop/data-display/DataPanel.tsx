@@ -4525,7 +4525,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
         },
         { key: "cancel", label: m.cancel, fallbackShow: true },
       ],
-      "cancel",
+      "submit",
     );
     return (
       <>

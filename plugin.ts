@@ -1637,8 +1637,21 @@ const COMPONENT_PATHS: Record<string, string[]> = {
   "Empty": [
     "src/shared/data-display/Empty.tsx",
   ],
+  /**
+   * 点击预览会动态载入 ImageViewer。按需扫描只从 Image 出发时也要带上查看器，
+   * 否则缩略图页面没有查看器的 Tailwind 类。运行时仍是点击后的 `import()`。
+   */
   "Image": [
     "src/shared/data-display/Image.tsx",
+    "src/shared/data-display/ImageViewer.tsx",
+    "src/shared/basic/Icon.tsx",
+    "src/shared/basic/icons/ChevronLeft.tsx",
+    "src/shared/basic/icons/ChevronRight.tsx",
+    "src/shared/basic/icons/Close.tsx",
+    "src/shared/basic/icons/RotateCcw.tsx",
+    "src/shared/basic/icons/RotateCw.tsx",
+    "src/shared/basic/icons/ZoomIn.tsx",
+    "src/shared/basic/icons/ZoomOut.tsx",
   ],
   "ImageViewer": [
     "src/shared/data-display/ImageViewer.tsx",

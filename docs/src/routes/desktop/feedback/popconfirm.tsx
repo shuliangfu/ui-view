@@ -58,7 +58,7 @@ const POPCONFIRM_API: ApiRow[] = [
     name: "okText",
     type: "string",
     default: "确定",
-    description: "确定按钮文案；脚序固定确定在左、取消在右",
+    description: "确定按钮文案；脚序固定取消在左、确定在右",
   },
   {
     name: "cancelText",

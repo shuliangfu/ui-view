@@ -66,9 +66,10 @@ const IMAGE_API: ApiRow[] = [
   },
   {
     name: "preview",
-    type: "boolean",
+    type: "boolean | string",
     default: "false",
-    description: "是否支持点击预览",
+    description:
+      "true 时用图片查看器打开当前显示成功的地址；传入图片地址则打开这张大图，页面仍显示 src（可以是缩略图）",
   },
   {
     name: "previewDisabled",
@@ -94,6 +95,13 @@ const importCode = `import { Image } from "@dreamer/ui-view/data-display";
   height={150}
   fit="cover"
   preview
+/>
+<Image
+  src="https://example.com/thumb.jpg"
+  preview="https://example.com/photo.jpg"
+  alt="缩略图"
+  width={200}
+  height={150}
 />`;
 
 const exampleBasicPreview = `<Image
@@ -178,7 +186,7 @@ export default function DataDisplayImage() {
         <Paragraph class="mt-2">
           图片：src、compatSrc、alt、width、height、fit、placeholder、fallback（兼容）、fallbackSrc、lazy、preview、previewDisabled、rounded。
           主图失败时，若传了 compatSrc（例如 avif 解不开或 404 后再试 webp），先换这一张；这一张也失败，才换成内置灰调山水占位（无网络、无「加载失败」条）。非空
-          fallbackSrc 可覆盖占位图。点击预览打开的是实际显示成功的那张。使用 Tailwind v4，支持 light/dark
+          fallbackSrc 可覆盖占位图。点击预览会打开图片查看器：preview 为 true 时打开当前实际显示成功的地址；传入图片地址时，页面仍显示 src（可以是缩略图），查看器打开这张大图。使用 Tailwind v4，支持 light/dark
           主题。下方在线示例使用 picsum.photos，需本机可访问该外网服务。
         </Paragraph>
       </section>

@@ -1,6 +1,6 @@
 /**
  * Image 图片（View）。
- * 懒加载、占位、预览（点击放大）、object-fit、两级地址回退与失败占位。
+ * 懒加载、占位、预览（打开图片查看器）、object-fit、两级地址回退与失败占位。
  */
 
 import { twMerge } from "tailwind-merge";
@@ -44,9 +44,14 @@ export interface ImageProps {
   fallbackSrc?: string;
   /** 是否懒加载（需 IntersectionObserver） */
   lazy?: boolean;
-  /** 是否支持点击预览（弹层大图） */
-  preview?: boolean;
-  /** 是否禁用预览 */
+  /**
+   * 点击后用图片查看器打开。
+   * `true`：打开当前实际显示成功的地址（主图失败后是 compatSrc）。
+   * 图片地址：页面仍显示 `src`（可以是缩略图），查看器打开这张大图。
+   * `false`、省略、空白或不安全地址（`javascript:`、非栅格 `data:`）时不打开。
+   */
+  preview?: boolean | string;
+  /** 是否禁用预览。为 true 时忽略 {@link preview}。 */
   previewDisabled?: boolean;
   /** 圆角，默认 false */
   rounded?: boolean | "sm" | "md" | "lg" | "full";
@@ -86,6 +91,60 @@ function isSafeFallbackSrc(url: string): boolean {
       );
   }
   return true;
+}
+
+type ImageViewerCtor = typeof import("./ImageViewer.tsx").ImageViewer;
+
+let imageViewerCtor: ImageViewerCtor | undefined;
+let imageViewerLoad: Promise<ImageViewerCtor> | undefined;
+
+/**
+ * 第一次点击预览再载入图片查看器。
+ * 类型位置的 `import()` 不会打进首屏；这里的运行时导入只在点击后发生。
+ */
+function loadImageViewer(): Promise<ImageViewerCtor> {
+  if (imageViewerCtor) return Promise.resolve(imageViewerCtor);
+  imageViewerLoad ??= import("./ImageViewer.tsx").then((mod) => {
+    imageViewerCtor = mod.ImageViewer;
+    return mod.ImageViewer;
+  });
+  return imageViewerLoad;
+}
+
+/**
+ * 这次点击要交给查看器的地址。
+ * 布尔预览用当前显示成功的地址，失败占位不打开。
+ * 字符串预览用调用方指定的大图，缩略图还在加载或已经失败也可以开。
+ */
+function previewOpenUrl(
+  preview: boolean | string,
+  displayed: string,
+  status: "loading" | "loaded" | "error",
+): string {
+  if (typeof preview === "string") {
+    const trimmed = preview.trim();
+    return isSafeFallbackSrc(trimmed) ? trimmed : "";
+  }
+  if (preview !== true || status === "error") return "";
+  const current = displayed.trim();
+  if (
+    !current || current === IMAGE_BUILTIN_FALLBACK_SRC ||
+    !isSafeFallbackSrc(current)
+  ) {
+    return "";
+  }
+  return current;
+}
+
+/** 能打开查看器时才用放大光标。布尔预览要等图加载完；指定大图地址时缩略图未完成也可以。 */
+function previewCursorOn(
+  preview: boolean | string,
+  previewDisabled: boolean,
+  status: "loading" | "loaded" | "error",
+): boolean {
+  if (previewDisabled) return false;
+  if (typeof preview === "string") return isSafeFallbackSrc(preview.trim());
+  return preview === true && status === "loaded";
 }
 
 /**
@@ -219,9 +278,11 @@ export function Image(props: ImageProps): JSXRenderable {
     advanceFailure(el);
   };
 
-  /** 卸载时摘掉监听并清空 img.src，释放解码位图内存 */
+  /** 卸载时摘掉监听并清空 img.src，释放解码位图内存。进行中的预览加载不再打开。 */
+  let alive = true;
   createEffect(() => {
     onCleanup(() => {
+      alive = false;
       const el = imgElRef.value;
       if (!el) return;
       el.removeEventListener("load", onImgLoad);
@@ -263,30 +324,45 @@ export function Image(props: ImageProps): JSXRenderable {
     ? rounded ? "rounded" : ""
     : roundedClasses[rounded] ?? "rounded";
 
+  /**
+   * 查看器第一次载入后留在树上，之后只改 `open`。
+   * 关掉时不能卸掉组件：ImageViewer 在 `open === false` 时仍要保持副作用注册。
+   */
+  const viewerOpen = createSignal(false);
+  const viewerImages = createSignal("");
+  const viewerMounted = createSignal(false);
+  const closePreview = () => {
+    viewerOpen.value = false;
+  };
+  const openPreview = async (target: string) => {
+    await loadImageViewer();
+    if (!alive) return;
+    viewerImages.value = target;
+    viewerMounted.value = true;
+    viewerOpen.value = true;
+  };
   const handleClick = () => {
-    if (
-      statusRef.value === "error" ||
-      (preview && !previewDisabled &&
-        typeof globalThis.document !== "undefined")
-    ) {
-      if (statusRef.value === "error") return;
-      const wrap = globalThis.document.createElement("div");
-      wrap.className =
-        "fixed inset-0 z-100 flex items-center justify-center bg-black/70 p-4";
-      wrap.setAttribute("aria-modal", "true");
-      wrap.setAttribute("role", "dialog");
-      const img = globalThis.document.createElement("img");
-      img.src = previewSrc;
-      img.alt = alt ?? "";
-      img.className = "max-w-full max-h-full object-contain";
-      wrap.appendChild(img);
-      const close = () => {
-        wrap.removeEventListener("click", close);
-        wrap.remove();
-      };
-      wrap.addEventListener("click", close);
-      globalThis.document.body.appendChild(wrap);
-    }
+    if (previewDisabled || typeof globalThis.document === "undefined") return;
+    const target = previewOpenUrl(preview, previewSrc, statusRef.value);
+    if (!target) return;
+    void openPreview(target);
+  };
+  /**
+   * 查看器插在 img 后面。函数体放在 JSX 外面，避免文档站 esbuild 解析不了 JSX 里的块函数。
+   * 这里读挂载和地址，不读 `viewerOpen`，关闭时不重挂查看器。
+   */
+  const renderPreview = () => {
+    if (!viewerMounted.value) return null;
+    const Viewer = imageViewerCtor;
+    const opened = viewerImages.value;
+    if (!Viewer || !opened) return null;
+    return (
+      <Viewer
+        open={viewerOpen}
+        images={opened}
+        onClose={closePreview}
+      />
+    );
   };
 
   /**
@@ -298,6 +374,7 @@ export function Image(props: ImageProps): JSXRenderable {
    * 只改属性、不换节点。`placeholder` 用常驻覆盖层 + `hidden` 切换，子节点个数不变。
    *
    * `<img>` 须保持为第一个子节点，避免先插覆盖层再挂 img 时协调器误换 img 实例（见历史 issue）。
+   * 图片查看器放在 img 和占位之后，用 `{() => renderPreview()}` 单独订阅，不要抬到这层 JSX 顶上读信号。
    *
    * JSX `src` 只绑主资源，失败时由 {@link applyErrorPlaceholder} 直接改 DOM
    * （同一 `<img>`），避免内置 SVG data URI 被 sanitizeUrl 摘掉。
@@ -341,7 +418,7 @@ export function Image(props: ImageProps): JSXRenderable {
               ? "object-contain opacity-100"
               : objectFitClasses[fit],
             statusRef.value === "loading" ? "opacity-0" : "opacity-100",
-            preview && !previewDisabled && statusRef.value === "loaded" &&
+            previewCursorOn(preview, previewDisabled, statusRef.value) &&
               "cursor-zoom-in",
           )}
         onLoad={onImgLoad}
@@ -361,6 +438,7 @@ export function Image(props: ImageProps): JSXRenderable {
           </div>
         )
         : null}
+      {() => renderPreview()}
     </div>
   );
 }

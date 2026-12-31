@@ -864,6 +864,13 @@ export function DatePicker(props: DatePickerProps): JSXRenderable {
               <div class="flex justify-end gap-2 mt-2 pt-2 border-t border-slate-200 dark:border-slate-600">
                 <button
                   type="button"
+                  class="px-3 py-1.5 text-sm rounded border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  onClick={handleCancel}
+                >
+                  {m.cancel}
+                </button>
+                <button
+                  type="button"
                   disabled={() => {
                     const m = getDatePickerDerivatives(props).mode;
                     if (m === "single") return false;
@@ -890,13 +897,6 @@ export function DatePicker(props: DatePickerProps): JSXRenderable {
                   onClick={handleConfirm}
                 >
                   {m.confirm}
-                </button>
-                <button
-                  type="button"
-                  class="px-3 py-1.5 text-sm rounded border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
-                  onClick={handleCancel}
-                >
-                  {m.cancel}
                 </button>
               </div>
             </div>

@@ -126,8 +126,8 @@ describe("Modal + Select overlay escape", () => {
           title="编辑"
           footer={
             <div>
-              <button type="button">更新</button>
               <button type="button">取消</button>
+              <button type="button">更新</button>
             </div>
           }
           // deno-lint-ignore jsx-no-children-prop

@@ -3132,7 +3132,7 @@
               "actions",
               "FooterActionsConfig",
               "-",
-              "官方底部按钮 Record。内置 submit／cancel（保存／更新＋取消）；自定义键如 saveMore 可做「保存并继续」。cancel 靠右最后。ctx：{ values, mode, row, busy, submit, close }"
+              "官方底部按钮 Record。内置 submit／cancel（保存／更新＋取消）；自定义键如 saveMore 可做「保存并继续」。默认取消在左、确定在右。ctx：{ values, mode, row, busy, submit, close }"
             ],
             [
               "footer",
@@ -6680,7 +6680,7 @@
               "actions",
               "FooterActionsConfig",
               "-",
-              "官方底部按钮 Record。内置 submit／cancel（保存／更新＋取消）；自定义键如 saveMore 可做「保存并继续」。cancel 靠右最后。ctx：{ values, mode, row, busy, submit, close }"
+              "官方底部按钮 Record。内置 submit／cancel（保存／更新＋取消）；自定义键如 saveMore 可做「保存并继续」。默认取消在左、确定在右。ctx：{ values, mode, row, busy, submit, close }"
             ],
             [
               "footer",
@@ -8882,7 +8882,7 @@
               "rounded",
               "boolean",
               "true",
-              "打开的图片是否使用 5px 圆角"
+              "打开的图片是否使用 10px 圆角"
             ],
             [
               "transition",
@@ -8989,7 +8989,7 @@
         "失败占位 · 宽扁 / 高窄（分两行）"
       ],
       "codes": [
-        "import { Image } from \"@dreamer/ui-view/data-display\";\n\n<Image\n  src=\"https://example.com/photo.jpg\"\n  alt=\"示例\"\n  width={200}\n  height={150}\n  fit=\"cover\"\n  preview\n/>",
+        "import { Image } from \"@dreamer/ui-view/data-display\";\n\n<Image\n  src=\"https://example.com/photo.jpg\"\n  alt=\"示例\"\n  width={200}\n  height={150}\n  fit=\"cover\"\n  preview\n/>\n<Image\n  src=\"https://example.com/thumb.jpg\"\n  preview=\"https://example.com/photo.jpg\"\n  alt=\"缩略图\"\n  width={200}\n  height={150}\n/>",
         "<Image\n  src=\"...\"\n  alt=\"示例图\"\n  width={200}\n  height={150}\n  fit=\"cover\"\n  rounded\n  preview\n/>",
         "<Image\n  src=\"invalid\"\n  alt=\"失败\"\n  width={120}\n  height={120}\n/>\n<!-- 可选 fallbackSrc=\"/static/error.png\" 覆盖内置山水占位图 -->\n<Image\n  src=\"...\"\n  alt=\"lazy\"\n  width={120}\n  height={120}\n  lazy\n  rounded=\"lg\"\n/>",
         "<Image\n  src=\"https://example.com/photo.avif\"\n  compatSrc=\"https://example.com/photo.webp\"\n  alt=\"兼容回退\"\n  width={120}\n  height={120}\n/>\n<!-- compatSrc 也失败时，才显示 fallbackSrc 或内置占位 -->",
@@ -9066,9 +9066,9 @@
             ],
             [
               "preview",
-              "boolean",
+              "boolean | string",
               "false",
-              "是否支持点击预览"
+              "true 时用图片查看器打开当前显示成功的地址；传入图片地址则打开这张大图，页面仍显示 src（可以是缩略图）"
             ],
             [
               "previewDisabled",
@@ -10732,8 +10732,8 @@
         "自定义样式"
       ],
       "codes": [
-        "import { createSignal } from \"@dreamer/view\";\nimport { Button } from \"@dreamer/ui-view/basic\";\n\nconst open = createSignal(false);\n\n<Button type=\"button\" variant=\"primary\" onClick={() => open.value = true}>\n  打开\n</Button>\n<Modal\n  open={open}\n  onClose={() => open.value = false}\n  title=\"弹窗标题\"\n  footer={\n    <>\n      <Button type=\"button\" variant=\"primary\" onClick={() => open.value = false}>\n        确定\n      </Button>\n      <Button type=\"button\" variant=\"default\" onClick={() => open.value = false}>\n        取消\n      </Button>\n    </>\n  }\n>\n  <p>弹层内容</p>\n</Modal>",
-        "<Modal\n  open={open}\n  onClose={() => open.value = false}\n  title=\"弹窗标题\"\n  footer={\n    <>\n      <Button type=\"button\" variant=\"primary\" onClick={() => open.value = false}>\n        确定\n      </Button>\n      <Button type=\"button\" variant=\"default\" onClick={() => open.value = false}>\n        取消\n      </Button>\n    </>\n  }\n>\n  <p>弹层内容</p>\n</Modal>",
+        "import { createSignal } from \"@dreamer/view\";\nimport { Button } from \"@dreamer/ui-view/basic\";\n\nconst open = createSignal(false);\n\n<Button type=\"button\" variant=\"primary\" onClick={() => open.value = true}>\n  打开\n</Button>\n<Modal\n  open={open}\n  onClose={() => open.value = false}\n  title=\"弹窗标题\"\n  footer={\n    <>\n      <Button type=\"button\" variant=\"default\" onClick={() => open.value = false}>\n        取消\n      </Button>\n      <Button type=\"button\" variant=\"primary\" onClick={() => open.value = false}>\n        确定\n      </Button>\n    </>\n  }\n>\n  <p>弹层内容</p>\n</Modal>",
+        "<Modal\n  open={open}\n  onClose={() => open.value = false}\n  title=\"弹窗标题\"\n  footer={\n    <>\n      <Button type=\"button\" variant=\"default\" onClick={() => open.value = false}>\n        取消\n      </Button>\n      <Button type=\"button\" variant=\"primary\" onClick={() => open.value = false}>\n        确定\n      </Button>\n    </>\n  }\n>\n  <p>弹层内容</p>\n</Modal>",
         "<Modal\n  open={openNoFooter}\n  onClose={...}\n  title=\"仅标题与内容\"\n>\n  <p>内容</p>\n</Modal>",
         "<Modal\n  open={openNoTitle}\n  onClose={...}\n  title={null}\n>\n  <p>内容</p>\n</Modal>",
         "<Modal\n  ...\n  maskClosable={false}\n>\n  ...\n</Modal>",
@@ -11315,7 +11315,7 @@
               "okText",
               "string",
               "确定",
-              "确定按钮文案；脚序固定确定在左、取消在右"
+              "确定按钮文案；脚序固定取消在左、确定在右"
             ],
             [
               "cancelText",

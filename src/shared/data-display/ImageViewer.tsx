@@ -2,13 +2,13 @@
  * ImageViewer 图片查看器（View）。
  * 全屏遮罩内大图查看：多图切换、缩放、旋转、拖动平移、鼠标滚轮缩放、缩略图、键盘与遮罩关闭。
  * `maskClosable` 默认开启：点击遮罩，或点在位图以外的空白（含缩放、旋转后露出的留白）都会关闭。
- * `rounded` 默认开启：打开的图片带 5px 圆角，圆角裁在位图上，不裁整块舞台。
+ * `rounded` 默认开启：打开的图片带 10px 圆角，圆角裁在位图上，不裁整块舞台。
  * **变换分层**：平移在外层（无 transition、拖动跟手）；缩放/旋转在内层（CSS transition，工具栏操作有过渡）。
  * 归属数据展示，与 Image 并列。
  *
  * **打开态与 {@link Modal} 对齐**：`open` 支持 `boolean`、零参 getter 或 **`Signal<boolean>`**（`createSignal` 返回值，推荐 `open={sig}`），
  * 勿仅依赖 `open={sig.value}` 在 Hybrid/函数槽 patch 下可能不触发子树更新。
- * **全屏壳**：有真实 `document.body` 时用 {@link createPortal} 挂到 `body`。`position` / `inset` / `z-index` 写在行内，不依赖 Tailwind 是否扫到本文件。层叠取有符号 32 位上限，盖过页面顶栏、`position: sticky` 和浮层。遮罩默认 85% 黑，背后页面隐约可见；主图铺满视口，顶栏不会压住位图。
+ * **全屏壳**：有真实 `document.body` 时用 {@link createPortal} 挂到 `body`。`position` / `inset` / `z-index` 写在行内，不依赖 Tailwind 是否扫到本文件。层叠取有符号 32 位上限，盖过页面顶栏、`position: sticky` 和浮层。遮罩默认 85% 黑，背后页面隐约可见。主图按原始尺寸居中，比窗口大才缩小到完整可见，不放大。
  * **关闭态**：有 `body` 时占槽与 {@link Modal}、Hybrid 约定一致；无 `body`（纯 SSR）时内联 {@link Show}，关闭为 `null`。
  * 勿在组件顶层 `open === false` 时提前 `return` 跳过 `createEffect`/`createRenderEffect` 注册；「是否挂 Portal」须无条件注册 `createRenderEffect`，在 effect 内再读 `isOpen()`。
  * **再次打开**：Portal 会新建 `img`，对象 ref 在卸载后仍指向已脱离文档的旧节点。写 `src` 的 effect 比 Portal 先跑，必须确认节点仍 `isConnected`，否则地址写在旧节点上，新图一直空白。
@@ -278,7 +278,7 @@ export interface ImageViewerProps {
    */
   maskClosable?: boolean;
   /**
-   * 打开的图片是否使用 5px 圆角，默认 true。
+   * 打开的图片是否使用 10px 圆角，默认 true。
    * 圆角贴在位图四角，不贴在整块舞台上。传 false 时为直角。
    */
   rounded?: boolean;
@@ -469,7 +469,8 @@ function viewerRemoveMosaicOverlays(
 }
 
 /**
- * 计算与 `object-fit: contain` 一致时，位图在容器内的绘制尺寸与左上角偏移（主图 `img` 与此对齐）。
+ * 计算与 `object-fit: scale-down` 一致时，位图在容器内的绘制尺寸与左上角偏移。
+ * 比舞台小的图保持原始像素，比舞台大才缩小到放得下，打开时不放大。
  *
  * @param containerW - 容器内容宽度（如 `clientWidth`）
  * @param containerH - 容器内容高度
@@ -491,7 +492,7 @@ function viewerObjectContainRect(
   if (cw <= 0 || ch <= 0) {
     return { drawW: cw, drawH: ch, offX: 0, offY: 0 };
   }
-  const s = Math.min(cw / iw, ch / ih);
+  const s = Math.min(1, cw / iw, ch / ih);
   const drawW = iw * s;
   const drawH = ih * s;
   const offX = (cw - drawW) / 2;
@@ -499,11 +500,11 @@ function viewerObjectContainRect(
   return { drawW, drawH, offX, offY };
 }
 
-/** 点击相对 object-contain 位图的位置。尺寸无效时为 unknown，不能当成空白关掉。 */
+/** 点击相对 scale-down 位图的位置。尺寸无效时为 unknown，不能当成空白关掉。 */
 export type ViewerContainHit = "bitmap" | "blank" | "unknown";
 
 /**
- * 判断视口上的点是否落在 `object-fit: contain` 的位图里。
+ * 判断视口上的点是否落在 `object-fit: scale-down` 的位图里。
  * 布局盒中心是 scale / rotate 的原点，平移已经含在这个中心里。
  * CSS `rotate` 顺时针；先按比例还原，再按顺时针的逆变换回到布局坐标。
  *
@@ -554,11 +555,11 @@ export function viewerContainHit(
   return onBitmap ? "bitmap" : "blank";
 }
 
-/** 打开的图片默认圆角（像素）。贴在 contain 后的位图上，不是整块舞台。 */
-const VIEWER_IMAGE_RADIUS_PX = 5;
+/** 打开的图片默认圆角（像素）。贴在原图或缩小后的位图上，不是整块舞台。 */
+const VIEWER_IMAGE_RADIUS_PX = 10;
 
 /**
- * 主图铺满舞台并用 `object-fit: contain` 时，位图的圆角裁切。
+ * 主图铺满舞台并用 `object-fit: scale-down` 时，位图的圆角裁切。
  * 直接给 `img` 写 `border-radius` 只会圆舞台四角，圆不到照片。
  * 半径不大于 0，或还不知道尺寸时返回空字符串。
  *
@@ -1068,7 +1069,7 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
   });
 
   /**
-   * 把 5px 圆角裁到 contain 后的位图上。尺寸还没有时不改已有裁切，避免布局未完成时把圆角清掉。
+   * 把 10px 圆角裁到 scale-down 后的位图上。尺寸还没有时不改已有裁切，避免布局未完成时把圆角清掉。
    */
   const applyMainImageClips = () => {
     const mount = mainImageMountRef.current;
@@ -1495,8 +1496,8 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
       };
 
       /**
-       * 小方格（马赛克）渐入。主图铺满舞台并用 `object-fit: contain`，元素盒等于容器，位图在盒内留白。
-       * 格子盖住 contain 后的位图；用 `offsetWidth` 会把格子铺进留白。
+       * 小方格（马赛克）渐入。主图元素铺满舞台，位图按原始尺寸居中，比舞台大才缩小。
+       * 格子盖住位图；用 `offsetWidth` 会把格子铺进留白。
        */
       const finishSwapMosaic = () => {
         if (g !== mainSwapGenRef.current) return;
@@ -1764,10 +1765,10 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
           <button
             type="button"
             aria-label={m.close}
-            class="p-2 rounded-lg text-white/80 hover:bg-white/10 hover:text-white transition-colors"
+            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg p-0 leading-none text-white/80 hover:bg-white/10 hover:text-white transition-colors"
             onClick={() => onClose?.()}
           >
-            <IconClose class="w-6 h-6" />
+            <IconClose class="h-5 w-5" />
           </button>
         </div>
 
@@ -1775,10 +1776,10 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
           <button
             type="button"
             aria-label={m.prev}
-            class="absolute left-4 top-1/2 -translate-y-1/2 z-10 p-2 rounded-full bg-black/50 text-white/90 hover:bg-black/70 hover:text-white transition-colors"
+            class="absolute left-4 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 p-0 leading-none text-white/90 hover:bg-black/70 hover:text-white transition-colors"
             onClick={handlePrev}
           >
-            <IconChevronLeft class="w-8 h-8" />
+            <IconChevronLeft class="h-6 w-6" />
           </button>
         )}
 
@@ -1786,10 +1787,10 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
           <button
             type="button"
             aria-label={m.next}
-            class="absolute right-4 top-1/2 -translate-y-1/2 z-10 p-2 rounded-full bg-black/50 text-white/90 hover:bg-black/70 hover:text-white transition-colors"
+            class="absolute right-4 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 p-0 leading-none text-white/90 hover:bg-black/70 hover:text-white transition-colors"
             onClick={handleNext}
           >
-            <IconChevronRight class="w-8 h-8" />
+            <IconChevronRight class="h-6 w-6" />
           </button>
         )}
 
@@ -1827,7 +1828,7 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
                   : "transition-transform duration-240 ease-in-out motion-reduce:transition-none",
               )}
             >
-              {/* 双 `img` 铺满舞台，object-contain 把整张位图放进盒子，避免 auto 尺寸被 overflow 裁掉 */}
+              {/* 双 `img` 铺满舞台。scale-down：放得下就用原始尺寸，比舞台大才缩小，避免被裁切 */}
               <div
                 ref={mainImageMountRef}
                 class="relative h-full w-full min-h-0 min-w-0 max-w-full overflow-hidden flex items-center justify-center pointer-events-none"
@@ -1835,7 +1836,7 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
                 <img
                   ref={mainImg0Ref}
                   alt=""
-                  class="absolute inset-0 h-full w-full max-h-full max-w-full object-contain pointer-events-none select-none"
+                  class="absolute inset-0 h-full w-full max-h-full max-w-full object-scale-down pointer-events-none select-none"
                   draggable={false}
                   loading="eager"
                   decoding="async"
@@ -1847,7 +1848,7 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
                 <img
                   ref={mainImg1Ref}
                   alt=""
-                  class="absolute inset-0 h-full w-full max-h-full max-w-full object-contain pointer-events-none select-none"
+                  class="absolute inset-0 h-full w-full max-h-full max-w-full object-scale-down pointer-events-none select-none"
                   draggable={false}
                   loading="eager"
                   decoding="async"

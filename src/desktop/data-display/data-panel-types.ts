@@ -586,7 +586,7 @@ export interface FormConfig {
    */
   props?: FormField[];
   /**
-   * 底部按钮 Record。内置键：`submit`（保存／更新）、`cancel`（取消，默认靠右最后）。
+   * 底部按钮 Record。内置键：`cancel`（取消，在左）、`submit`（保存／更新，靠右最后）。
    * 自定义键须提供 `action(ctx)`；ctx 含 `values`／`mode`／`row`／`submit`／`close`／`busy`。
    * 有本字段时，即便同时写了 `form.render` 也会渲染官方脚。
    */

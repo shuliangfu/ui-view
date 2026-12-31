@@ -104,7 +104,7 @@ async function openOne(
   let snap: { yx: number; yy: number; nx: number; ny: number } | null = null;
   while (Date.now() < deadline) {
     const pair = await readPair();
-    if (pair && pair.yx < pair.nx && Math.abs(pair.yy - pair.ny) <= 1.5) {
+    if (pair && pair.nx < pair.yx && Math.abs(pair.yy - pair.ny) <= 1.5) {
       snap = pair;
       break;
     }
@@ -112,7 +112,7 @@ async function openOne(
   }
   const aligned = snap ?? await readPair();
   expect(aligned != null).toBe(true);
-  expect(aligned!.yx).toBeLessThan(aligned!.nx);
+  expect(aligned!.nx).toBeLessThan(aligned!.yx);
   near(aligned!.yy, aligned!.ny);
   await placed(button, pop, prefix);
   return { button, pop, yes, no };

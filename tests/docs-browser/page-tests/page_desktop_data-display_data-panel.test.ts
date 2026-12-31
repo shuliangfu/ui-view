@@ -1358,7 +1358,7 @@ describe("文档页 E2E：/desktop/data-display/data-panel（DataPanel 数据面
         `
       const k = ${P("demo-crud")};
       const out = {};
-const footerOrder = () => { const a = document.querySelector('[role="dialog"] [data-testid="dp-form-submit"]'), b = document.querySelector('[role="dialog"] [data-testid="dp-form-cancel"]'); if (!a || !b) return "missing"; const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (ra.left < rb.left && Math.abs(ra.top - rb.top) < 2 ? "ok" : "swapped") + ":" + a.textContent.replace(/\\s/g, "") + "," + b.textContent.replace(/\\s/g, ""); };
+const footerOrder = () => { const a = document.querySelector('[role="dialog"] [data-testid="dp-form-submit"]'), b = document.querySelector('[role="dialog"] [data-testid="dp-form-cancel"]'); if (!a || !b) return "missing"; const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return (rb.left < ra.left && Math.abs(ra.top - rb.top) < 2 ? "ok" : "swapped") + ":" + b.textContent.replace(/\\s/g, "") + "," + a.textContent.replace(/\\s/g, ""); };
       const dialogForm = () => document.querySelector('[role="dialog"] [data-testid="dp-form"]');
       const total0 = D.total(k);
       // 新增：空提交 → 必填错误；非法邮箱 → 格式错误
@@ -1421,9 +1421,9 @@ const footerOrder = () => { const a = document.querySelector('[role="dialog"] [d
       return out;`,
       );
       expect(r.createTitle).toContain("新增");
-      // 页脚按钮顺序：提交在左、取消在右；新增为「保存」，编辑为「更新」
-      expect(r.createOrder).toBe("ok:保存,取消");
-      expect(r.editOrder).toBe("ok:更新,取消");
+      // 页脚按钮顺序：取消在左、提交在右；新增为「保存」，编辑为「更新」
+      expect(r.createOrder).toBe("ok:取消,保存");
+      expect(r.editOrder).toBe("ok:取消,更新");
       expect(r.invalidTop).toBe(false);
       expect(r.stillOpen).toBe(true);
       expect(r.errorsShown).toBe(true);

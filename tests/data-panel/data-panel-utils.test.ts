@@ -1269,7 +1269,7 @@ describe("表单／搜索字段条件与底部按钮", () => {
     ]);
   });
 
-  it("resolveFooterActions：自定义键按写入序，cancel／reset 靠右最后", () => {
+  it("resolveFooterActions：自定义键按写入序，表单确定靠右、取消在其左侧", () => {
     const slots = resolveFooterActions(
       {
         saveMore: { label: "保存并继续", action: () => {} },
@@ -1281,12 +1281,12 @@ describe("表单／搜索字段条件与底部按钮", () => {
         { key: "submit", label: "保存", fallbackShow: true },
         { key: "cancel", label: "取消", fallbackShow: true },
       ],
-      "cancel",
+      "submit",
     );
-    expect(slots.map((s) => s.key)).toEqual(["saveMore", "submit", "cancel"]);
+    expect(slots.map((s) => s.key)).toEqual(["saveMore", "cancel", "submit"]);
     expect(slots[0].label).toBe("保存并继续");
-    expect(slots[1].label).toBe("保存");
-    expect(slots[2].label).toBe("取消");
+    expect(slots[1].label).toBe("取消");
+    expect(slots[2].label).toBe("保存");
   });
 });
 

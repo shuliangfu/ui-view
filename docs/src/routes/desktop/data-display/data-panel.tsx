@@ -2030,19 +2030,19 @@ const submitPwd = () => {
         <>
           <Button
             type="button"
-            variant="primary"
-            data-testid="demo-view-pwd-submit"
-            onClick={submitPwd}
-          >
-            确定
-          </Button>
-          <Button
-            type="button"
             variant="default"
             data-testid="demo-view-pwd-cancel"
             onClick={closePwd}
           >
             取消
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            data-testid="demo-view-pwd-submit"
+            onClick={submitPwd}
+          >
+            确定
           </Button>
         </>
       }
@@ -2670,7 +2670,7 @@ export default function DataDisplayDataPanel() {
           在同一位置放一条通知（透传 NoticeBar 全部参数，含圆角
           rounded）。<strong>
             任何删除都必须先确认：行内／批量删除均弹出小气泡
-            Popconfirm（确定在左、取消在右；点外部也会关闭），不用 Modal
+            Popconfirm（取消在左、确定在右；点外部也会关闭），不用 Modal
             确认对话框
           </strong>。 支持原生 xlsx 导出／导入（零依赖），支持浅色 / 深色主题与
           zh-CN / en-US。数据通过 <code>data</code> 或 <code>dataSource</code>
@@ -3924,19 +3924,19 @@ const rows = makeDemoRows(8);
                   <>
                     <Button
                       type="button"
-                      variant="primary"
-                      data-testid="demo-view-pwd-submit"
-                      onClick={submitPwd}
-                    >
-                      确定
-                    </Button>
-                    <Button
-                      type="button"
                       variant="default"
                       data-testid="demo-view-pwd-cancel"
                       onClick={closePwd}
                     >
                       取消
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      data-testid="demo-view-pwd-submit"
+                      onClick={submitPwd}
+                    >
+                      确定
                     </Button>
                   </>
                 }

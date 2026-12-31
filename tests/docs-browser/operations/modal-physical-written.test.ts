@@ -99,19 +99,19 @@ describe("Modal physical written", () => {
             "这里是弹层内容区域，可放置表单、说明或自定义节点。",
           );
           const buttons = s.dialog.getByRole("button");
-          expect(await buttons.allTextContents()).toEqual(["", "确定", "取消"]);
+          expect(await buttons.allTextContents()).toEqual(["", "取消", "确定"]);
           const yes = s.dialog.getByRole("button", {
               name: "确定",
               exact: true,
             }),
             no = s.dialog.getByRole("button", { name: "取消", exact: true }),
             x = s.dialog.getByRole("button", { name: "关闭", exact: true });
-          expect((await rect(yes)).x).toBeLessThan((await rect(no)).x);
+          expect((await rect(no)).x).toBeLessThan((await rect(yes)).x);
           await eventually(async () =>
             await x.evaluate((e) => document.activeElement === e)
           );
           await p.keyboard.press("Shift+Tab");
-          expect(await no.evaluate((e) => document.activeElement === e)).toBe(
+          expect(await yes.evaluate((e) => document.activeElement === e)).toBe(
             true,
           );
           await p.keyboard.press("Tab");
@@ -119,11 +119,11 @@ describe("Modal physical written", () => {
             true,
           );
           await p.keyboard.press("Tab");
-          expect(await yes.evaluate((e) => document.activeElement === e)).toBe(
+          expect(await no.evaluate((e) => document.activeElement === e)).toBe(
             true,
           );
           await p.keyboard.press("Tab");
-          expect(await no.evaluate((e) => document.activeElement === e)).toBe(
+          expect(await yes.evaluate((e) => document.activeElement === e)).toBe(
             true,
           );
           await p.keyboard.press("Tab");

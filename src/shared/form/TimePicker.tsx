@@ -1310,17 +1310,17 @@ export function TimePicker(props: TimePickerProps): JSXRenderable {
               <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-600">
                 <button
                   type="button"
-                  class="px-3 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600"
-                  onClick={handleConfirm}
-                >
-                  {m.confirm}
-                </button>
-                <button
-                  type="button"
                   class="px-3 py-1.5 text-sm rounded border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
                   onClick={handleCancel}
                 >
                   {m.cancel}
+                </button>
+                <button
+                  type="button"
+                  class="px-3 py-1.5 text-sm rounded bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600"
+                  onClick={handleConfirm}
+                >
+                  {m.confirm}
                 </button>
               </div>
             </div>

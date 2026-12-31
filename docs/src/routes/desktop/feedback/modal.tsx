@@ -1,5 +1,5 @@
 /**
- * 无默认确定／取消脚；自定义 footer 时请 **确定在左、取消在右**（与 Dialog／Popconfirm 一致）。
+ * 无默认确定／取消脚；自定义 footer 时请 **取消在左、确定在右**（与 Dialog／Popconfirm 一致）。
  * Modal 组件文档页（标准文档结构：概述、引入、示例、API）
  * 路由: /desktop/feedback/modal
  * `Modal` 的 `open`：请传 **`createSignal` 返回值**或零参 getter；**`width`/`title`** 随 signal 变时请用 **`width={() => …}`**、**`title={() => …}`**（Modal 内 memo 订阅，勿只写 `width={sig.value}` 快照）。**`children`** 普通写 `<p>…</p>` 即可；仅当弹窗**已打开**时仍要正文随同一 signal 刷新，再传 **`children={() => …}`**。客户端浮层通过 **`@dreamer/view` 的 `createPortal`** 挂到 `globalThis.document.body`（hybrid/SSR 下需存在真实 document）。
@@ -221,11 +221,11 @@ const open = createSignal(false);
   title="弹窗标题"
   footer={
     <>
-      <Button type="button" variant="primary" onClick={() => open.value = false}>
-        确定
-      </Button>
       <Button type="button" variant="default" onClick={() => open.value = false}>
         取消
+      </Button>
+      <Button type="button" variant="primary" onClick={() => open.value = false}>
+        确定
       </Button>
     </>
   }
@@ -353,17 +353,17 @@ export default function FeedbackModal() {
               <>
                 <Button
                   type="button"
-                  variant="primary"
-                  onClick={() => open.value = false}
-                >
-                  确定
-                </Button>
-                <Button
-                  type="button"
                   variant="default"
                   onClick={() => open.value = false}
                 >
                   取消
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => open.value = false}
+                >
+                  确定
                 </Button>
               </>
             }
@@ -380,11 +380,11 @@ export default function FeedbackModal() {
   title="弹窗标题"
   footer={
     <>
-      <Button type="button" variant="primary" onClick={() => open.value = false}>
-        确定
-      </Button>
       <Button type="button" variant="default" onClick={() => open.value = false}>
         取消
+      </Button>
+      <Button type="button" variant="primary" onClick={() => open.value = false}>
+        确定
       </Button>
     </>
   }
@@ -648,18 +648,6 @@ export default function FeedbackModal() {
               <>
                 <Button
                   type="button"
-                  variant="primary"
-                  onClick={() => {
-                    widthPresetDemo.value = {
-                      ...widthPresetDemo.value,
-                      open: false,
-                    };
-                  }}
-                >
-                  确定
-                </Button>
-                <Button
-                  type="button"
                   variant="default"
                   onClick={() => {
                     widthPresetDemo.value = {
@@ -669,6 +657,18 @@ export default function FeedbackModal() {
                   }}
                 >
                   取消
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => {
+                    widthPresetDemo.value = {
+                      ...widthPresetDemo.value,
+                      open: false,
+                    };
+                  }}
+                >
+                  确定
                 </Button>
               </>
             }
@@ -754,17 +754,17 @@ demo.value = { open: true, preset: "lg" };
               <>
                 <Button
                   type="button"
-                  variant="primary"
-                  onClick={() => openSizeNumber.value = false}
-                >
-                  确定
-                </Button>
-                <Button
-                  type="button"
                   variant="default"
                   onClick={() => openSizeNumber.value = false}
                 >
                   取消
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => openSizeNumber.value = false}
+                >
+                  确定
                 </Button>
               </>
             }
@@ -857,18 +857,6 @@ demo.value = { open: true, preset: "lg" };
               <>
                 <Button
                   type="button"
-                  variant="primary"
-                  onClick={() => {
-                    slotHeightDemo.value = {
-                      ...slotHeightDemo.value,
-                      open: false,
-                    };
-                  }}
-                >
-                  确定
-                </Button>
-                <Button
-                  type="button"
                   variant="default"
                   onClick={() => {
                     slotHeightDemo.value = {
@@ -878,6 +866,18 @@ demo.value = { open: true, preset: "lg" };
                   }}
                 >
                   取消
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => {
+                    slotHeightDemo.value = {
+                      ...slotHeightDemo.value,
+                      open: false,
+                    };
+                  }}
+                >
+                  确定
                 </Button>
               </>
             }
@@ -1077,17 +1077,17 @@ demo.value = { open: true, preset: "lg" };
               <>
                 <Button
                   type="button"
-                  variant="primary"
-                  onClick={() => openDraggable.value = false}
-                >
-                  确定
-                </Button>
-                <Button
-                  type="button"
                   variant="default"
                   onClick={() => openDraggable.value = false}
                 >
                   取消
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => openDraggable.value = false}
+                >
+                  确定
                 </Button>
               </>
             }

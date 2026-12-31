@@ -1,4 +1,4 @@
-/** WRITTEN-UNRUN. Three live Image examples: preview overlay, lazy/fallback, and built-in error placeholders. */
+/** WRITTEN-UNRUN. Three live Image examples: preview opens ImageViewer, lazy/fallback, and built-in error placeholders. */
 import { describe, expect, it } from "@dreamer/test";
 import type { Locator } from "npm:playwright@1.59.1";
 import { IMAGE_BUILTIN_FALLBACK_SRC } from "../../../src/shared/data-display/Image.tsx";
@@ -68,16 +68,30 @@ describe("Image physical written", () => {
         const previewSrc = loaded.src;
         await el.click();
         const dialog = p.getByRole("dialog");
-        await eventually(async () => await dialog.isVisible());
+        await waitUpTo(8000, async () => {
+          if (!(await dialog.isVisible())) return false;
+          const srcs = await dialog.locator("img").evaluateAll((nodes) =>
+            nodes.map((node) =>
+              (node as HTMLImageElement).getAttribute("src") ?? ""
+            )
+          );
+          return srcs.includes(previewSrc);
+        });
         expect(await dialog.getAttribute("aria-modal")).toBe("true");
-        const preview = dialog.locator("img");
-        expect(await preview.getAttribute("src")).toBe(previewSrc);
-        expect(await preview.getAttribute("alt")).toBe("示例图");
-        const previewFit = await preview.evaluate((node) =>
-          getComputedStyle(node).objectFit
+        expect(
+          await dialog.evaluate((node) => (node as HTMLElement).style.zIndex),
+        ).toBe("2147483647");
+        const previewFit = await dialog.locator("img").evaluateAll(
+          (nodes, expected) => {
+            const hit = nodes.find((node) =>
+              (node as HTMLImageElement).getAttribute("src") === expected
+            ) as HTMLImageElement | undefined;
+            return hit ? getComputedStyle(hit).objectFit : "";
+          },
+          previewSrc,
         );
-        expect(previewFit).toBe("contain");
-        await dialog.click({ position: { x: 8, y: 8 } });
+        expect(previewFit).toBe("scale-down");
+        await dialog.getByRole("button", { name: "关闭", exact: true }).click();
         await eventually(async () => await dialog.count() === 0);
       },
       DOCS_BROWSER_CONFIG,

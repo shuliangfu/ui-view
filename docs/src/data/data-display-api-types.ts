@@ -556,7 +556,7 @@ export const FORM_CONFIG_API: DocsApiTableRow[] = [
     type: "FooterActionsConfig",
     default: "-",
     description:
-      "官方底部按钮 Record。内置 submit／cancel（保存／更新＋取消）；自定义键如 saveMore 可做「保存并继续」。cancel 靠右最后。ctx：{ values, mode, row, busy, submit, close }",
+      "官方底部按钮 Record。内置 submit／cancel（保存／更新＋取消）；自定义键如 saveMore 可做「保存并继续」。默认取消在左、确定在右。ctx：{ values, mode, row, busy, submit, close }",
   },
   {
     name: "footer",

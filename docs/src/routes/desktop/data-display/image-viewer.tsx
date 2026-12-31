@@ -90,7 +90,7 @@ const IMAGE_VIEWER_API: ApiRow[] = [
     name: "rounded",
     type: "boolean",
     default: "true",
-    description: "打开的图片是否使用 5px 圆角",
+    description: "打开的图片是否使用 10px 圆角",
   },
   {
     name: "transition",
@@ -191,7 +191,7 @@ export default function DataDisplayImageViewer() {
         <Paragraph class="mt-2">
           全屏遮罩内大图查看，支持多图切换、缩放、旋转、底部缩略图；鼠标滚轮向上放大、向下缩小，并以光标为中心。Esc
           关闭，左右键切换图片。maskClosable
-          为 true（默认）时，点击图片外面的空白也会关闭。打开的图片默认 5px 圆角，rounded 设为 false 时为直角。使用 Tailwind v4，支持 light/dark 主题。
+          为 true（默认）时，点击图片外面的空白也会关闭。打开时按图片原始尺寸显示，比窗口大才缩小到能看全，不放大。打开的图片默认 10px 圆角，rounded 设为 false 时为直角。使用 Tailwind v4，支持 light/dark 主题。
         </Paragraph>
       </section>
 

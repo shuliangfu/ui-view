@@ -1966,7 +1966,7 @@ export function DataView(props: DataViewProps): JSXRenderable {
         },
         { key: "cancel", label: m.cancel, fallbackShow: true },
       ],
-      "cancel",
+      "submit",
     );
     return (
       <>

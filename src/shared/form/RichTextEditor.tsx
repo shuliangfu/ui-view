@@ -970,17 +970,17 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
             <div class="flex flex-wrap justify-end gap-2">
               <Button
                 type="button"
-                variant="primary"
-                onClick={() => confirmLinkUrl()}
-              >
-                {m.linkModal.confirm}
-              </Button>
-              <Button
-                type="button"
                 variant="default"
                 onClick={() => closeLinkUrlModal()}
               >
                 {m.linkModal.cancel}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => confirmLinkUrl()}
+              >
+                {m.linkModal.confirm}
               </Button>
             </div>
           }
@@ -1035,15 +1035,15 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
           onConfirm: () => void,
         ) => (
           <div class="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="primary" onClick={() => onConfirm()}>
-              {m.confirm}
-            </Button>
             <Button
               type="button"
               variant="default"
               onClick={() => closeRteAuxModal()}
             >
               {m.cancel}
+            </Button>
+            <Button type="button" variant="primary" onClick={() => onConfirm()}>
+              {m.confirm}
             </Button>
           </div>
         );
@@ -1161,10 +1161,10 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
                 <div class="flex flex-wrap justify-end gap-2">
                   <Button
                     type="button"
-                    variant="primary"
-                    onClick={() => performExportDownload(true)}
+                    variant="default"
+                    onClick={() => closeRteAuxModal()}
                   >
-                    {m.exportModal.exportHtml}
+                    {m.exportModal.cancel}
                   </Button>
                   <Button
                     type="button"
@@ -1175,10 +1175,10 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
                   </Button>
                   <Button
                     type="button"
-                    variant="default"
-                    onClick={() => closeRteAuxModal()}
+                    variant="primary"
+                    onClick={() => performExportDownload(true)}
                   >
-                    {m.exportModal.cancel}
+                    {m.exportModal.exportHtml}
                   </Button>
                 </div>
               }

@@ -717,17 +717,17 @@ function ColorPickerPanelInterior(props: ColorPickerPanelInteriorProps) {
         <div class="mt-1 flex justify-end gap-2 border-t border-slate-200 pt-2 dark:border-slate-600">
           <button
             type="button"
-            class="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600"
-            onClick={() => confirmPanel()}
-          >
-            {m.confirm}
-          </button>
-          <button
-            type="button"
             class="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-700"
             onClick={() => cancelPanel()}
           >
             {m.cancel}
+          </button>
+          <button
+            type="button"
+            class="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600"
+            onClick={() => confirmPanel()}
+          >
+            {m.confirm}
           </button>
         </div>
       </>

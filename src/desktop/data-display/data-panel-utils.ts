@@ -1685,7 +1685,8 @@ export interface FooterActionSlot<Ctx = unknown> {
 
 /**
  * 表单／搜索官方底部按钮：声明键按写入序；未声明的内置键追加；
- * `trailingKey`（cancel／reset）若显示则始终靠右最后。
+ * `trailingKey` 若显示则始终靠右最后。表单把 `submit` 放在最右，取消在左；
+ * 搜索仍把 `reset` 放在最右。
  */
 export function resolveFooterActions<Ctx>(
   cfg: Record<string, ActionCtrl<Ctx>> | undefined,

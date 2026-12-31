@@ -284,20 +284,20 @@ export function GeoDataPicker() {
             <div class="flex w-full flex-wrap items-center gap-3">
               <Button
                 type="button"
-                variant="primary"
-                disabled={packing || count === 0}
-                onClick={() => download()}
-              >
-                {packing ? "正在打包…" : `下载所选（${count}）`}
-              </Button>
-              <Button
-                type="button"
                 variant="default"
                 onClick={() => {
                   pickerOpen.value = false;
                 }}
               >
                 取消
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={packing || count === 0}
+                onClick={() => download()}
+              >
+                {packing ? "正在打包…" : `下载所选（${count}）`}
               </Button>
               {note
                 ? (

@@ -4,7 +4,7 @@
  *
  * 关闭会卸掉 Portal，对象 ref 仍指着已脱离文档的节点。写 src 的 effect 比新 Portal 先跑，
  * 若把地址写进旧节点，对话框还在，主图却是空的。
- * 主图还须用 object-contain 铺满舞台，不能再用超过裁切盒的 max-height。
+ * 主图元素铺满舞台，位图用 scale-down：放得下就原大，比舞台大才缩小，不能再用超过裁切盒的 max-height。
  */
 import "./happy-dom-setup.ts";
 import { createSignal, mount } from "@dreamer/view";
@@ -77,7 +77,7 @@ describe("ImageViewer reopen", () => {
       const mask = dialog.firstElementChild as HTMLElement;
       expect(mask.style.backgroundColor).toBe("rgba(0, 0, 0, 0.85)");
       const klass = first.getAttribute("class") || "";
-      expect(klass.includes("object-contain")).toBe(true);
+      expect(klass.includes("object-scale-down")).toBe(true);
       expect(klass.includes("h-full")).toBe(true);
       expect(klass.includes("w-full")).toBe(true);
       expect(first.style.maxHeight).toBe("");
@@ -242,7 +242,7 @@ describe("viewerContainHit", () => {
       base.originX,
       base.originY,
       400,
-      40,
+      180,
     )).toBe("bitmap");
     expect(viewerContainHit(
       base.layoutW,
@@ -254,7 +254,7 @@ describe("viewerContainHit", () => {
       base.originX,
       base.originY,
       400,
-      40,
+      150,
     )).toBe("bitmap");
     expect(viewerContainHit(
       base.layoutW,
@@ -441,7 +441,7 @@ describe("ImageViewer maskClosable", () => {
       const dialog = viewer.dialog();
       stubContainBox(dialog);
       const grab = dialog.querySelector(".cursor-grab") as HTMLElement;
-      pointerAt(grab, 750, 300);
+      pointerAt(grab, 550, 300);
       await settle();
       expect(viewer.closes()).toBe(0);
 
@@ -453,11 +453,11 @@ describe("ImageViewer maskClosable", () => {
       const inner = dialog.querySelector(".origin-center") as HTMLElement;
       expect(inner.style.transform).toBe("scale(1) rotate(90deg)");
 
-      pointerAt(grab, 400, 40);
+      pointerAt(grab, 400, 150);
       await settle();
       expect(viewer.closes()).toBe(0);
 
-      pointerAt(grab, 750, 300);
+      pointerAt(grab, 550, 300);
       await settle();
       expect(viewer.closes()).toBe(1);
       expect(document.body.querySelector('[role="dialog"]')).toBeNull();
@@ -468,12 +468,15 @@ describe("ImageViewer maskClosable", () => {
 });
 
 describe("viewerImageClipPath", () => {
-  it("rounds the contained bitmap and skips an unknown size", () => {
-    expect(viewerImageClipPath(800, 600, 400, 200, 5)).toBe(
-      "inset(100px 0px 100px 0px round 5px)",
+  it("rounds the natural bitmap and still shrinks one that is larger than the stage", () => {
+    expect(viewerImageClipPath(800, 600, 400, 200, 10)).toBe(
+      "inset(200px 200px 200px 200px round 10px)",
+    );
+    expect(viewerImageClipPath(800, 600, 1600, 400, 10)).toBe(
+      "inset(200px 0px 200px 0px round 10px)",
     );
     expect(viewerImageClipPath(800, 600, 400, 200, 0)).toBe("");
-    expect(viewerImageClipPath(0, 600, 400, 200, 5)).toBe("");
+    expect(viewerImageClipPath(0, 600, 400, 200, 10)).toBe("");
   });
 });
 
@@ -541,13 +544,15 @@ describe("ImageViewer rounded", () => {
     });
   }
 
-  it("clips the opened bitmap to a 5px radius by default", async () => {
+  it("clips the opened bitmap to a 10px radius at its natural size", async () => {
     const viewer = await openRounded();
     try {
       const img = stubBitmap(viewer.dialog());
       img.dispatchEvent(new view!.Event("load"));
       await settle();
-      expect(img.style.clipPath).toBe("inset(100px 0px 100px 0px round 5px)");
+      expect(img.style.clipPath).toBe(
+        "inset(200px 200px 200px 200px round 10px)",
+      );
     } finally {
       await cleanup(viewer.host, viewer.stop);
     }

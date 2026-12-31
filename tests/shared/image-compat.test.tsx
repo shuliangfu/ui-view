@@ -11,6 +11,16 @@ import { describe, expect, it } from "@dreamer/test";
 import { mount } from "@dreamer/view";
 import { Image } from "../../src/shared/data-display/Image.tsx";
 
+/**
+ * 图片查看器预取用 `new Image()`。happy-dom 的构造函数在 window 上，
+ * Deno 的 globalThis 没有。与 image-viewer-reopen 测试同一补法。
+ */
+const happyWindow = document.defaultView;
+if (happyWindow != null) {
+  (globalThis as unknown as { Image: typeof happyWindow.Image }).Image =
+    happyWindow.Image;
+}
+
 const PRIMARY = "https://img.example/photo.avif";
 const COMPAT = "https://img.example/photo.webp";
 const FALLBACK = "https://img.example/fallback.png";
@@ -59,6 +69,35 @@ function turn(): Promise<void> {
   });
 }
 
+/**
+ * 预览是点击后才动态载入的图片查看器，地址写在隐藏缓冲层上，点击当帧还没有。
+ * 双缓冲有两张 img，取 src 对得上的那张。
+ */
+function shownSrc(el: HTMLImageElement): string {
+  return el.getAttribute("src") || el.src || "";
+}
+
+async function waitForViewerSrc(expected: string): Promise<HTMLImageElement> {
+  for (let i = 0; i < 40; i++) {
+    await turn();
+    const nodes = document.querySelectorAll("[role=dialog] img");
+    for (const node of nodes) {
+      const el = node as HTMLImageElement;
+      if (shownSrc(el) === expected) return el;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  throw new Error(`viewer did not show ${expected}`);
+}
+
+/** 确认这段时间里查看器没有被打开。动态导入是异步的，只等一个微任务会漏掉。 */
+async function assertViewerStaysClosed(): Promise<void> {
+  for (let i = 0; i < 12; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  expect(document.querySelector("[role=dialog]")).toBe(null);
+}
+
 function fail(img: HTMLImageElement): void {
   img.dispatchEvent(new Event("error"));
 }
@@ -82,7 +121,7 @@ async function withImage(
   } finally {
     stop();
     host.remove();
-    document.querySelector("[role=dialog]")?.remove();
+    document.querySelectorAll("[role=dialog]").forEach((node) => node.remove());
     probe.restore();
   }
 }
@@ -166,15 +205,73 @@ describe("Image compatSrc", () => {
   it("预览打开实际显示成功的兼容图", async () => {
     await withImage(
       () => <Image src={PRIMARY} compatSrc={COMPAT} alt="preview" preview />,
-      (img, probe) => {
+      async (img, probe) => {
         fail(img);
         expect(img.getAttribute("src")).toBe(COMPAT);
         probe.setPixels(8);
         img.dispatchEvent(new Event("load"));
         img.click();
-        const opened = document.querySelector("[role=dialog] img");
-        expect(opened).not.toBe(null);
-        expect((opened as HTMLImageElement).getAttribute("src")).toBe(COMPAT);
+        const opened = await waitForViewerSrc(COMPAT);
+        const dialog = opened.closest("[role=dialog]") as HTMLElement;
+        expect(dialog.style.zIndex).toBe("2147483647");
+        expect(img.getAttribute("src")).toBe(COMPAT);
+      },
+    );
+  });
+
+  it("preview 传入大图地址时，查看器打开这张而不是缩略图", async () => {
+    const large = "https://img.example/photo-large.jpg";
+    await withImage(
+      () => <Image src={PRIMARY} alt="thumb" preview={large} />,
+      async (img) => {
+        expect(img.getAttribute("src")).toBe(PRIMARY);
+        img.click();
+        const opened = await waitForViewerSrc(large);
+        expect(shownSrc(opened)).toBe(large);
+        expect(img.getAttribute("src")).toBe(PRIMARY);
+      },
+    );
+  });
+
+  it("缩略图失败时，指定的大图仍然可以打开", async () => {
+    const large = "https://img.example/photo-large.jpg";
+    await withImage(
+      () => <Image src={PRIMARY} alt="thumb" preview={large} />,
+      async (img) => {
+        fail(img);
+        expect(img.getAttribute("src") ?? "").toContain("data:image/svg+xml");
+        img.click();
+        const opened = await waitForViewerSrc(large);
+        expect(shownSrc(opened)).toBe(large);
+      },
+    );
+  });
+
+  it("previewDisabled、失败态和 javascript: 不打开查看器", async () => {
+    await withImage(
+      () => <Image src={PRIMARY} alt="off" preview previewDisabled />,
+      async (img, probe) => {
+        probe.setPixels(8);
+        img.dispatchEvent(new Event("load"));
+        img.click();
+        await assertViewerStaysClosed();
+      },
+    );
+    await withImage(
+      () => <Image src={PRIMARY} alt="err" preview />,
+      async (img) => {
+        fail(img);
+        img.click();
+        await assertViewerStaysClosed();
+      },
+    );
+    await withImage(
+      () => <Image src={PRIMARY} alt="bad" preview="javascript:alert(1)" />,
+      async (img, probe) => {
+        probe.setPixels(8);
+        img.dispatchEvent(new Event("load"));
+        img.click();
+        await assertViewerStaysClosed();
       },
     );
   });

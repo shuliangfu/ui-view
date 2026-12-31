@@ -185,6 +185,7 @@ describe("ImageViewer physical written", () => {
           if (!img) return null;
           const rect = img.getBoundingClientRect();
           const fit = Math.min(
+            1,
             rect.width / img.naturalWidth,
             rect.height / img.naturalHeight,
           );
