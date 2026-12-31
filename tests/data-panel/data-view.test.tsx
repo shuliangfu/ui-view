@@ -144,9 +144,9 @@ describe("DataView", () => {
     expect(h).toContain("ada@example.com");
     expect(h).toContain("启用");
     expect(h).toContain("bg-blue-50");
-    expect(h).toContain("dark:bg-blue-950/40");
+    expect(h).toContain("dark:bg-slate-700/50");
     expect(h).toContain("text-blue-800");
-    expect(h).toContain("dark:text-blue-200");
+    expect(h).toContain("dark:text-slate-300");
     expect(h).toContain("!border-b-0");
     expect(h).toContain("border-y");
     expect(h).toContain("border-slate-300");
@@ -159,11 +159,11 @@ describe("DataView", () => {
 
   it("type 可切换标题栏色，省略时为 info", async () => {
     const info = await html();
-    expect(info).toContain("bg-blue-50 dark:bg-blue-950/40");
+    expect(info).toContain("bg-blue-50 dark:bg-slate-700/50");
     expect(info).not.toContain("bg-green-50 dark:bg-green-950/40");
     const success = await html({ type: "success" });
     expect(success).toContain("bg-green-50 dark:bg-green-950/40");
-    expect(success).not.toContain("bg-blue-50 dark:bg-blue-950/40");
+    expect(success).not.toContain("bg-blue-50 dark:bg-slate-700/50");
     const danger = await html({ type: "danger" });
     expect(danger).toContain("bg-red-50 dark:bg-red-950/40");
     const warning = await html({ type: "warning" });

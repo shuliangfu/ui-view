@@ -24,13 +24,18 @@ import {
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
-import {
-  type AutoPopPlacement,
-  computeArrowAnchorStyle,
-  type FullPopStylePlacement,
-  type PopSize,
-  resolveAutoPopPlacement,
+import type {
+  AutoPopPlacement,
+  FullPopStylePlacement,
+  PopSize,
 } from "./popFixedStyle.ts";
+import { computeArrowAnchorStyle } from "../../shared/feedback/pop-arrow-style.ts";
+import {
+  ensurePopFixedStyle,
+  loadedPopFixed,
+  popFixedRevision,
+  popFixedStyle,
+} from "../../shared/feedback/pop-fixed-load.ts";
 import { localizedDefaults } from "../../locale.ts";
 
 /** 含 `auto`：优选上方并在贴边时翻转；写死方位不翻转 */
@@ -316,7 +321,7 @@ export function Tooltip(props: TooltipProps): JSXRenderable {
         popupSize.value = measured;
       }
     }
-    const resolved = resolveAutoPopPlacement({
+    const resolved = loadedPopFixed().resolveAutoPopPlacement({
       trigger: el.getBoundingClientRect(),
       preferred,
       popup: measured ?? popupSize.value,
@@ -390,7 +395,6 @@ export function Tooltip(props: TooltipProps): JSXRenderable {
       hoverTimers.close = 0;
     }
     const show = () => {
-      syncFloatGeometry();
       setOpen(true);
       hoverTimers.open = 0;
     };
@@ -426,14 +430,10 @@ export function Tooltip(props: TooltipProps): JSXRenderable {
     if (triggerMode !== "click" || readTooltipDisabled(props.disabled)) return;
     e.stopPropagation();
     if (isOpen()) setOpen(false);
-    else {
-      syncFloatGeometry();
-      setOpen(true);
-    }
+    else setOpen(true);
   };
   const onTriggerFocus = () => {
     if (triggerMode !== "focus" || readTooltipDisabled(props.disabled)) return;
-    syncFloatGeometry();
     setOpen(true);
   };
   const onTriggerBlur = () => {
@@ -486,7 +486,12 @@ export function Tooltip(props: TooltipProps): JSXRenderable {
 
   createRenderEffect(() => {
     /** View 的 {@link createSignal} 用 `.value` 读写，勿写成 `isOpen()` 之外的未订阅条件 */
+    void popFixedRevision.value;
     if (!portalHostOk || !isOpen()) return;
+    if (!popFixedStyle) {
+      void ensurePopFixedStyle();
+      return;
+    }
     const host = getBrowserBodyPortalHost();
     if (host == null) return;
 

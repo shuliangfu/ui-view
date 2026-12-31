@@ -12,6 +12,32 @@ export const DEFAULT_UI_VIEW_UPLOAD_BASE_PATH = "/ui-view-upload";
  */
 export const DEFAULT_UI_VIEW_UPLOAD_OBJECT_PATH = "files";
 
+/**
+ * 判断文件是否满足 `accept`（拖拽校验；与原生 input accept 大致对齐）。
+ * 放在路径模块里，选择文件时不必先加载整段上传传输。
+ *
+ * @param file 文件
+ * @param accept 逗号分隔，如 `image/*,.pdf`
+ */
+export function fileMatchesAccept(file: File, accept?: string): boolean {
+  if (accept == null || accept.trim() === "") return true;
+  const tokens = accept.split(",").map((s) => s.trim()).filter(Boolean);
+  for (const t of tokens) {
+    if (t.startsWith(".")) {
+      const ext = t.toLowerCase();
+      if (file.name.toLowerCase().endsWith(ext)) return true;
+      continue;
+    }
+    if (t.endsWith("/*")) {
+      const prefix = t.slice(0, -1);
+      if (file.type.startsWith(prefix)) return true;
+      continue;
+    }
+    if (file.type === t || file.type === t.toLowerCase()) return true;
+  }
+  return false;
+}
+
 export const UI_VIEW_UPLOAD_BASE_PATH_GLOBAL = "__UI_VIEW_UPLOAD_BASE_PATH__";
 
 export const UI_VIEW_UPLOAD_BASE_PATH_META = "ui-view-upload-base-path";

@@ -34,11 +34,18 @@ import {
   pickerTriggerSurface,
 } from "./input-focus-ring.ts";
 import { FormItemControlIdContext } from "./form-item-control-id.ts";
-import {
-  type PickerCalendarHeaderPanel,
-  PickerCalendarNav,
-  type PickerCalendarNavMessages,
+import type {
+  PickerCalendarHeaderPanel,
+  PickerCalendarNavMessages,
 } from "./picker-calendar-nav.tsx";
+import {
+  ensurePickerCalendarNav,
+  pickerCalendarNav,
+} from "./picker-calendar-load.ts";
+import {
+  ensurePickerPortalUtils,
+  loadedPickerPortal,
+} from "./picker-portal-load.ts";
 import {
   DEFAULT_DATE_FORMAT,
   formatDateWithSpec,
@@ -47,11 +54,6 @@ import {
   parseDateStringWithSpec,
   type ParsedDateFormat,
 } from "./picker-format.ts";
-import {
-  pickerPortalZClass,
-  registerPickerFixedOverlayPositionAndOutsideClick,
-  resolvePickerViewportAttach,
-} from "./picker-portal-utils.ts";
 import { pickerCalendarIconProps } from "./picker-trigger-icon.ts";
 import { PickerTriggerText } from "./picker-trigger-text.tsx";
 import {
@@ -580,64 +582,75 @@ export function DatePicker(props: DatePickerProps): JSXRenderable {
       return;
     }
     queueMicrotask(() => {
-      if (resolveFormControlDisabled(props.disabled)) {
-        return;
-      }
-      const { mode, dateFormatSpec, disabledDate } = getDatePickerDerivatives(
-        props,
-      );
-      const raw = selected.read();
+      void (async () => {
+        if (resolveFormControlDisabled(props.disabled)) {
+          return;
+        }
+        if (openState.value) return;
+        await Promise.all([
+          ensurePickerCalendarNav(),
+          ensurePickerPortalUtils(),
+        ]);
+        if (resolveFormControlDisabled(props.disabled)) {
+          return;
+        }
+        if (openState.value) return;
+        const { mode, dateFormatSpec, disabledDate } = getDatePickerDerivatives(
+          props,
+        );
+        const raw = selected.read();
 
-      /**
-       * 打开瞬间会连续写多个 signal；用 `batch` 合并调度，避免中间态触发多轮整树重算，
-       * 与滚动同步里「新对象反复写 signal」叠加时更容易把主线程打满。
-       */
-      batch(() => {
-        if (mode === "single") {
-          const rawStr = typeof raw === "string" ? raw : undefined;
-          const v = parseDateStringWithSpec(rawStr, dateFormatSpec);
-          const base = v ?? new Date();
-          let vd = base;
-          if (dateFormatSpec.granularity === "year") {
-            vd = new Date(base.getFullYear(), 0, 1);
-          } else if (dateFormatSpec.granularity === "year-month") {
-            vd = new Date(base.getFullYear(), base.getMonth(), 1);
+        /**
+         * 打开瞬间会连续写多个 signal；用 `batch` 合并调度，避免中间态触发多轮整树重算，
+         * 与滚动同步里「新对象反复写 signal」叠加时更容易把主线程打满。
+         */
+        batch(() => {
+          if (mode === "single") {
+            const rawStr = typeof raw === "string" ? raw : undefined;
+            const v = parseDateStringWithSpec(rawStr, dateFormatSpec);
+            const base = v ?? new Date();
+            let vd = base;
+            if (dateFormatSpec.granularity === "year") {
+              vd = new Date(base.getFullYear(), 0, 1);
+            } else if (dateFormatSpec.granularity === "year-month") {
+              vd = new Date(base.getFullYear(), base.getMonth(), 1);
+            }
+            viewDate.value = vd;
+            draft.value = dateFormatSpec.granularity === "day"
+              ? (v ?? defaultPickerDayWhenNoValue(base, disabledDate))
+              : vd;
+          } else if (mode === "range") {
+            const o = isDatePickerRangeValue(raw) ? raw : {};
+            const ds = parseYmdFull(o.start);
+            const de = parseYmdFull(o.end);
+            draftRangeStart.value = ds;
+            draftRangeEnd.value = de;
+            const view = ds ?? de ?? new Date();
+            viewDate.value = view;
+          } else {
+            const arr = isYmdStringArray(raw) ? [...raw].sort() : [];
+            draftMultiple.value = arr;
+            const first = arr.length > 0
+              ? parseDateStringWithSpec(arr[0], dateFormatSpec)
+              : null;
+            viewDate.value = first ?? new Date();
           }
-          viewDate.value = vd;
-          draft.value = dateFormatSpec.granularity === "day"
-            ? (v ?? defaultPickerDayWhenNoValue(base, disabledDate))
-            : vd;
-        } else if (mode === "range") {
-          const o = isDatePickerRangeValue(raw) ? raw : {};
-          const ds = parseYmdFull(o.start);
-          const de = parseYmdFull(o.end);
-          draftRangeStart.value = ds;
-          draftRangeEnd.value = de;
-          const view = ds ?? de ?? new Date();
-          viewDate.value = view;
-        } else {
-          const arr = isYmdStringArray(raw) ? [...raw].sort() : [];
-          draftMultiple.value = arr;
-          const first = arr.length > 0
-            ? parseDateStringWithSpec(arr[0], dateFormatSpec)
-            : null;
-          viewDate.value = first ?? new Date();
-        }
 
-        if (dateFormatSpec.granularity === "year") {
-          headerPanel.value = "year";
-          /** 与 {@link PickerCalendarNav} 的 openYearPanel 一致，避免 yearPageStart 仍为 0 显示 0–11 年 */
-          yearPageStart.value = yearGridPageStart(
-            viewDate.value.getFullYear(),
-          );
-        } else if (dateFormatSpec.granularity === "year-month") {
-          headerPanel.value = "month";
-        } else {
-          headerPanel.value = "day";
-        }
-        openState.value = true;
-      });
-      registerDropdownEsc(() => closePickerOverlay());
+          if (dateFormatSpec.granularity === "year") {
+            headerPanel.value = "year";
+            /** 与 {@link PickerCalendarNav} 的 openYearPanel 一致，避免 yearPageStart 仍为 0 显示 0–11 年 */
+            yearPageStart.value = yearGridPageStart(
+              viewDate.value.getFullYear(),
+            );
+          } else if (dateFormatSpec.granularity === "year-month") {
+            headerPanel.value = "month";
+          } else {
+            headerPanel.value = "day";
+          }
+          openState.value = true;
+        });
+        registerDropdownEsc(() => closePickerOverlay());
+      })();
     });
   };
 
@@ -757,14 +770,17 @@ export function DatePicker(props: DatePickerProps): JSXRenderable {
       {/* 日历浮层：仅 Show 条件挂载，避免根树因 openState 整段 replace */}
       <Show when={openState}>
         {() => {
+          const CalendarNav = pickerCalendarNav;
+          if (!CalendarNav) return null;
           const { mode, dateFormatSpec, minDate, maxDate, disabledDate } =
             getDatePickerDerivatives(props);
           const m = { ...defaultDatePickerMessages, ...props.messages };
           /** 视口浮层：避开表格等滚动容器的 overflow 裁切 */
-          const useViewportPanel = resolvePickerViewportAttach(
-            props.panelAttach,
-            triggerRef.current,
-          );
+          const useViewportPanel = loadedPickerPortal()
+            .resolvePickerViewportAttach(
+              props.panelAttach,
+              triggerRef.current,
+            );
           return (
             <div
               role="dialog"
@@ -772,7 +788,7 @@ export function DatePicker(props: DatePickerProps): JSXRenderable {
               class={twMerge(
                 "pointer-events-auto w-max min-w-[288px] max-w-[min(100vw-1rem,24rem)] p-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-lg",
                 useViewportPanel
-                  ? twMerge("fixed", pickerPortalZClass)
+                  ? twMerge("fixed", loadedPickerPortal().pickerPortalZClass)
                   : "absolute left-0 top-full z-1070 mt-1",
               )}
               ref={(el: HTMLElement | null) => {
@@ -789,23 +805,25 @@ export function DatePicker(props: DatePickerProps): JSXRenderable {
                   if (outsidePanelEl.current !== el) {
                     return;
                   }
-                  const viewport = resolvePickerViewportAttach(
-                    props.panelAttach,
-                    triggerRef.current,
-                  );
-                  registerPickerFixedOverlayPositionAndOutsideClick(
-                    el,
-                    triggerRef,
-                    closePickerOverlay,
-                    outsidePointerCleanup,
-                    pickerAnchorScrollCleanup,
-                    { panelMinWidth: 288 },
-                    viewport ? undefined : { fixedToViewport: false },
-                  );
+                  const viewport = loadedPickerPortal()
+                    .resolvePickerViewportAttach(
+                      props.panelAttach,
+                      triggerRef.current,
+                    );
+                  loadedPickerPortal()
+                    .registerPickerFixedOverlayPositionAndOutsideClick(
+                      el,
+                      triggerRef,
+                      closePickerOverlay,
+                      outsidePointerCleanup,
+                      pickerAnchorScrollCleanup,
+                      { panelMinWidth: 288 },
+                      viewport ? undefined : { fixedToViewport: false },
+                    );
                 });
               }}
             >
-              <PickerCalendarNav
+              <CalendarNav
                 viewDate={viewDate}
                 panelMode={headerPanel}
                 yearPageStart={yearPageStart}

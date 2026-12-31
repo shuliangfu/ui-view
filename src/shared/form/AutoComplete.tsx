@@ -19,7 +19,7 @@ import {
 import {
   pickerPortalZClass,
   resolvePickerViewportAttach,
-} from "./picker-portal-utils.ts";
+} from "./picker-portal-attach.ts";
 import {
   resolveFormControlDisabled,
   resolveFormControlSize,

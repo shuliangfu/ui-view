@@ -4,9 +4,10 @@
  *
  * @description
  * **服务端**上传插件：包装 `@dreamer/upload` 的 MultipartUploadHandler + local-cloud，
- * 可选 `@dreamer/image` 双档（原图 AVIF + cover 缩略 AVIF）。
+ * 可选 `@dreamer/image`：按 `compression` 转码整图，按 `crops` 生成尺寸图。
+ * 未配这两项时，仍可用旧的 `image.dual`（原图 AVIF + `stem.thumb.avif`）。
  *
- * - 应用（如 dweb-admin）**必须**显式传 `localDir`（禁隐式默认目录；缺则挂载失败）＋鉴权／可选 `virusScan`／`image.dual`／`afterComplete`。
+ * - 应用（如 dweb-admin）**必须**显式传 `localDir`（禁隐式默认目录；缺则挂载失败）＋鉴权／可选 `virusScan`／`image.compression`／`image.crops`／`image.dual`／`afterComplete`。
  * - 默认路由前缀 **`/ui-view-upload`**（勿用易与业务冲突的 `/upload`；可用 `basePath` 覆盖）。
  * - **勿**在浏览器／client 做 AVIF 双档；ImageMagick 由部署保证。
  * - 杀毒：透传 {@link UiViewUploadPluginOptions.virusScan} 到 upload Handler（默认关）；
@@ -113,17 +114,58 @@ export interface UiViewUploadStorage {
   ) => Promise<string>;
 }
 
-/** 双档选项：服务端 cover→avif 缩略 + 原图 avif */
+/** `@dreamer/image` 能编码的格式。`jpeg` 落盘扩展名是 `.jpg`。 */
+export type UiViewUploadImageFormat =
+  | "jpeg"
+  | "png"
+  | "webp"
+  | "gif"
+  | "bmp"
+  | "tiff"
+  | "avif";
+
+/** 尺寸图怎么放进目标框。服务端只实作这三种。 */
+export type UiViewUploadImageFit = "cover" | "contain" | "fill";
+
+/** 一种整图编码。数组顺序里的第一项是主格式，`url` 指向它。 */
+export interface UiViewUploadCompression {
+  format: UiViewUploadImageFormat;
+  /** 1–100。省略或非法时 80。 */
+  quality?: number;
+}
+
+/**
+ * 一张尺寸图。宽高会拼进文件名：`{stem}_{width}_{height}.{format}`。
+ * 没有 x/y；这是缩放到目标框，不是从源图抠一块。
+ */
+export interface UiViewUploadCrop {
+  width: number;
+  height: number;
+  /** 省略时 `cover`（铺满并居中裁到正好该宽高）。 */
+  fit?: UiViewUploadImageFit;
+}
+
+/** 图片派生：`compression` + `crops`，或旧的 `dual`。 */
 export interface UiViewUploadImageOptions {
   /**
-   * true：complete 后写双 key
-   * - orig = convert(avif)
-   * - thumb = resize(cover) → convert(avif)
+   * 整图转码。每一项一种格式和质量。
+   * 对象键去掉扩展名得到 stem（上传时的 hash 文件名），写成 `{stem}.{ext}`。
+   */
+  compression?: UiViewUploadCompression[];
+  /**
+   * 尺寸图。每个宽高再按全部 `compression` 各存一份。
+   * 文件名为 `{stem}_{width}_{height}.{ext}`。相同宽高只保留第一项。
+   */
+  crops?: UiViewUploadCrop[];
+  /**
+   * 旧双档。仅在没有 `compression` 时生效。
+   * - orig = `{stem}.avif`
+   * - thumb = `{stem}.thumb.avif`
    */
   dual?: boolean;
-  /** cover 缩略边长（px），默认 320 */
+  /** `dual` 的 cover 缩略边长（px），默认 320 */
   thumbSize?: number;
-  /** AVIF 质量 0–100，默认 75 */
+  /** `dual` 的 AVIF 质量 1–100，默认 75 */
   quality?: number;
 }
 
@@ -155,7 +197,7 @@ export interface UiViewUploadPluginOptions {
   publicFileBasePath?: string;
   /** 自定义 storage；默认 local-cloud(localDir) */
   storage?: UiViewUploadStorage | CloudStorageAdapter;
-  /** 图片双档（仅服务端；client 勿做） */
+  /** 图片压缩、尺寸图，或旧双档。只在服务端做。 */
   image?: UiViewUploadImageOptions;
   /**
    * 透传 `@dreamer/upload` MultipartUploadHandler `virusScan`（默认关）。
@@ -227,6 +269,65 @@ export const DEFAULT_UI_VIEW_UPLOAD_BASE_PATH = "/ui-view-upload";
 
 const DEFAULT_THUMB_SIZE = 320;
 const DEFAULT_AVIF_QUALITY = 75;
+const DEFAULT_COMPRESSION_QUALITY = 80;
+const MAX_IMAGE_EDGE = 8192;
+const MAX_COMPRESSION_FORMATS = 6;
+const MAX_IMAGE_CROPS = 12;
+
+const IMAGE_FORMATS = new Set<UiViewUploadImageFormat>([
+  "jpeg",
+  "png",
+  "webp",
+  "gif",
+  "bmp",
+  "tiff",
+  "avif",
+]);
+
+const IMAGE_FITS = new Set<UiViewUploadImageFit>(["cover", "contain", "fill"]);
+
+/** 规范化后的派生计划。没有可用的 compression 时不生成。 */
+export interface UiViewUploadNormalizedImagePlan {
+  compression: Array<{ format: UiViewUploadImageFormat; quality: number }>;
+  crops: Array<{
+    width: number;
+    height: number;
+    fit: UiViewUploadImageFit;
+  }>;
+}
+
+/** 编码原图或尺寸图时用到的 `@dreamer/image` 面。 */
+export interface UiViewUploadImageEncoder {
+  resize(
+    image: Uint8Array,
+    options: {
+      width?: number;
+      height?: number;
+      fit?: UiViewUploadImageFit;
+    },
+  ): Promise<Uint8Array>;
+  compress(
+    image: Uint8Array,
+    options: { format: UiViewUploadImageFormat; quality?: number },
+  ): Promise<Uint8Array>;
+}
+
+export interface UiViewUploadImageVariantRef {
+  key: string;
+  url: string;
+}
+
+/** complete 的 `data.images`。格式键的顺序与 `compression` 一致。 */
+export interface UiViewUploadStoredImages {
+  original: Record<string, UiViewUploadImageVariantRef>;
+  crops: Array<
+    {
+      width: number;
+      height: number;
+      fit: UiViewUploadImageFit;
+    } & Record<string, UiViewUploadImageVariantRef | number | string>
+  >;
+}
 
 function sniffMimeFromKey(key: string): string {
   const ext = key.split(".").pop()?.toLowerCase() ?? "";
@@ -348,6 +449,228 @@ function contentDispositionForKey(key: string, mime: string): string {
   return `${inline ? "inline" : "attachment"}; filename="${filename}"`;
 }
 
+function extForImageFormat(format: UiViewUploadImageFormat): string {
+  return format === "jpeg" ? "jpg" : format;
+}
+
+function mimeForImageFormat(format: UiViewUploadImageFormat): string {
+  if (format === "jpeg") return "image/jpeg";
+  return `image/${format}`;
+}
+
+/**
+ * 从对象键取出目录和主名。主名是上传时的 hash 文件名，不含扩展名。
+ * `files/c0ffee.png` → `{ dir: "files/", stem: "c0ffee" }`。
+ */
+export function uploadImageKeyParts(originalKey: string): {
+  dir: string;
+  stem: string;
+} {
+  const slash = originalKey.lastIndexOf("/");
+  const base = slash >= 0 ? originalKey.slice(slash + 1) : originalKey;
+  const dir = slash >= 0 ? originalKey.slice(0, slash + 1) : "";
+  const dot = base.lastIndexOf(".");
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  return { dir, stem };
+}
+
+/**
+ * 按生成规则拼对象键。
+ * 整图 `{dir}{stem}.{ext}`，裁切 `{dir}{stem}_{width}_{height}.{ext}`。
+ */
+export function uploadImageObjectKey(
+  originalKey: string,
+  format: UiViewUploadImageFormat,
+  crop?: { width: number; height: number },
+): string {
+  const { dir, stem } = uploadImageKeyParts(originalKey);
+  const ext = extForImageFormat(format);
+  const name = crop
+    ? `${stem}_${crop.width}_${crop.height}.${ext}`
+    : `${stem}.${ext}`;
+  return `${dir}${name}`;
+}
+
+/**
+ * 丢掉非法格式、非法宽高和重复项。`compression` 一项都没有时返回 undefined，
+ * 调用方继续走 `dual` 或原文件。
+ */
+export function normalizeUploadImagePlan(
+  image?: UiViewUploadImageOptions,
+): UiViewUploadNormalizedImagePlan | undefined {
+  const seenFormat = new Set<string>();
+  const compression: UiViewUploadNormalizedImagePlan["compression"] = [];
+  const rawCompression = Array.isArray(image?.compression)
+    ? image.compression
+    : [];
+  for (const item of rawCompression) {
+    if (compression.length >= MAX_COMPRESSION_FORMATS) break;
+    const format = item?.format;
+    if (!IMAGE_FORMATS.has(format) || seenFormat.has(format)) continue;
+    seenFormat.add(format);
+    compression.push({
+      format,
+      quality: clampInt(
+        item.quality ?? DEFAULT_COMPRESSION_QUALITY,
+        1,
+        100,
+        DEFAULT_COMPRESSION_QUALITY,
+      ),
+    });
+  }
+  if (compression.length === 0) return undefined;
+
+  const seenSize = new Set<string>();
+  const crops: UiViewUploadNormalizedImagePlan["crops"] = [];
+  const rawCrops = Array.isArray(image?.crops) ? image.crops : [];
+  for (const item of rawCrops) {
+    if (crops.length >= MAX_IMAGE_CROPS) break;
+    const width = item?.width;
+    const height = item?.height;
+    if (!Number.isInteger(width) || !Number.isInteger(height)) continue;
+    if (
+      width < 1 || height < 1 || width > MAX_IMAGE_EDGE ||
+      height > MAX_IMAGE_EDGE
+    ) continue;
+    const fit = item.fit ?? "cover";
+    if (!IMAGE_FITS.has(fit)) continue;
+    const sizeKey = `${width}x${height}`;
+    if (seenSize.has(sizeKey)) continue;
+    seenSize.add(sizeKey);
+    crops.push({ width, height, fit });
+  }
+  return { compression, crops };
+}
+
+/**
+ * 用 `@dreamer/image` 写出整图和尺寸图，并返回要合并进 complete 的地址。
+ * 每个裁切尺寸只 resize 一次，再按 `compression` 逐个编码。
+ */
+export async function applyUploadImageVariants(args: {
+  key: string;
+  bytes: Uint8Array;
+  storage: UiViewUploadStorage;
+  plan: UiViewUploadNormalizedImagePlan;
+  processor: UiViewUploadImageEncoder;
+}): Promise<{
+  fileId: string;
+  url: string;
+  thumbUrl?: string;
+  thumbKey?: string;
+  mimeType: string;
+  images: UiViewUploadStoredImages;
+}> {
+  const { key, bytes, storage, plan, processor } = args;
+  const resized = new Map<string, Uint8Array>();
+  const encoded: Array<{
+    objectKey: string;
+    format: UiViewUploadImageFormat;
+    crop?: { width: number; height: number; fit: UiViewUploadImageFit };
+    body: Uint8Array;
+  }> = [];
+
+  const encode = async (
+    source: Uint8Array,
+    format: UiViewUploadImageFormat,
+    quality: number,
+    crop?: { width: number; height: number; fit: UiViewUploadImageFit },
+  ) => {
+    const objectKey = uploadImageObjectKey(key, format, crop);
+    if (!isSafeUiViewUploadObjectKey(objectKey)) {
+      throw new Error(`unsafe image object key: ${objectKey}`);
+    }
+    const body = await processor.compress(source, { format, quality });
+    encoded.push({ objectKey, format, crop, body });
+  };
+
+  for (const item of plan.compression) {
+    await encode(bytes, item.format, item.quality);
+  }
+  for (const crop of plan.crops) {
+    const cacheKey = `${crop.width}x${crop.height}/${crop.fit}`;
+    let bitmap = resized.get(cacheKey);
+    if (!bitmap) {
+      bitmap = await processor.resize(bytes, {
+        width: crop.width,
+        height: crop.height,
+        fit: crop.fit,
+      });
+      resized.set(cacheKey, bitmap);
+    }
+    for (const item of plan.compression) {
+      await encode(bitmap, item.format, item.quality, crop);
+    }
+  }
+
+  for (const file of encoded) {
+    await storage.upload(file.objectKey, file.body, {
+      contentType: mimeForImageFormat(file.format),
+    });
+  }
+
+  const written = new Set(encoded.map((file) => file.objectKey));
+  if (!written.has(key)) {
+    try {
+      await storage.delete(key);
+    } catch {
+      /* 派生文件已写好；删不掉原件不让整次上传失败 */
+    }
+  }
+
+  const sign = (objectKey: string) =>
+    storage.getPresignedUrl(objectKey, { expiresIn: 3600, method: "GET" });
+
+  const original: Record<string, UiViewUploadImageVariantRef> = {};
+  for (const item of plan.compression) {
+    const objectKey = uploadImageObjectKey(key, item.format);
+    original[item.format] = { key: objectKey, url: await sign(objectKey) };
+  }
+
+  const crops: UiViewUploadStoredImages["crops"] = [];
+  for (const crop of plan.crops) {
+    const row: UiViewUploadStoredImages["crops"][number] = {
+      width: crop.width,
+      height: crop.height,
+      fit: crop.fit,
+    };
+    for (const item of plan.compression) {
+      const objectKey = uploadImageObjectKey(key, item.format, crop);
+      row[item.format] = { key: objectKey, url: await sign(objectKey) };
+    }
+    crops.push(row);
+  }
+
+  const primary = plan.compression[0]!.format;
+  const primaryRef = original[primary]!;
+  let thumbUrl: string | undefined;
+  let thumbKey: string | undefined;
+  if (crops.length > 0) {
+    let thumb = crops[0]!;
+    let thumbArea = thumb.width * thumb.height;
+    for (const crop of crops) {
+      const area = crop.width * crop.height;
+      if (area < thumbArea) {
+        thumb = crop;
+        thumbArea = area;
+      }
+    }
+    const thumbRef = thumb[primary];
+    if (thumbRef && typeof thumbRef === "object") {
+      thumbUrl = thumbRef.url;
+      thumbKey = thumbRef.key;
+    }
+  }
+
+  return {
+    fileId: primaryRef.key,
+    url: primaryRef.url,
+    thumbUrl,
+    thumbKey,
+    mimeType: mimeForImageFormat(primary),
+    images: { original, crops },
+  };
+}
+
 /** 将对象键扩展名改为 .avif；thumb 则插 `.thumb` */
 export function dualObjectKeys(originalKey: string): {
   origKey: string;
@@ -394,7 +717,8 @@ export function wrapUploadCompletePipeline(
   const orig = handler.handle.bind(handler);
   const basePath = opts.basePath.replace(/\/$/, "") ||
     DEFAULT_UI_VIEW_UPLOAD_BASE_PATH;
-  const dual = opts.image?.dual === true;
+  const imagePlan = normalizeUploadImagePlan(opts.image);
+  const dual = opts.image?.dual === true && !imagePlan;
   const thumbSize = clampInt(
     opts.image?.thumbSize ?? DEFAULT_THUMB_SIZE,
     16,
@@ -438,7 +762,8 @@ export function wrapUploadCompletePipeline(
       if (fromKey !== "application/octet-stream") mimeGuess = fromKey;
     }
     const needBytes = Boolean(opts.afterComplete) ||
-      (dual && (!mimeGuess || isImageMime(mimeGuess)));
+      ((dual || Boolean(imagePlan)) &&
+        (!mimeGuess || isImageMime(mimeGuess)));
     if (!needBytes) {
       if (body.thumbUrl || body.url) {
         body.data = {
@@ -480,6 +805,42 @@ export function wrapUploadCompletePipeline(
         if (hookResult.data) {
           body.data = { ...(body.data ?? {}), ...hookResult.data };
         }
+      }
+    }
+
+    if (imagePlan && isImageMime(mimeGuess)) {
+      try {
+        const { createImageProcessor } = await import("@dreamer/image");
+        const processor = await createImageProcessor();
+        const applied = await applyUploadImageVariants({
+          key,
+          bytes,
+          storage: opts.storage,
+          plan: imagePlan,
+          processor,
+        });
+        body.fileId = applied.fileId;
+        body.url = applied.url;
+        if (applied.thumbUrl) body.thumbUrl = applied.thumbUrl;
+        body.data = {
+          ...(body.data ?? {}),
+          url: applied.url,
+          ...(applied.thumbUrl ? { thumbUrl: applied.thumbUrl } : {}),
+          ...(applied.thumbKey ? { thumbKey: applied.thumbKey } : {}),
+          mimeType: applied.mimeType,
+          images: applied.images,
+        };
+        return jsonResponse(body, result.status);
+      } catch (e) {
+        uiViewUploadLogger.error(
+          pluginText(
+            opts.getLocale?.() ?? detectUiViewPluginSystemLocale(),
+            "[ui-view-upload] 图片压缩或裁切失败",
+            "[ui-view-upload] 圖片壓縮或裁切失敗",
+            "[ui-view-upload] image compression or crop failed",
+          ),
+          e,
+        );
       }
     }
 
@@ -569,14 +930,23 @@ export function wrapUploadCompletePipeline(
  * 创建 ui-view 上传插件。
  *
  * - {@link UiViewUploadPlugin.uploadConfig} → 放进 `AppConfig.upload`
- * - `onStart` 包装 `uploadHandler`：afterComplete + 可选 image.dual（杀毒已在 Handler virusScan）
+ * - `onStart` 包装 `uploadHandler`：afterComplete，然后 `compression`／`crops`；没配这两项才走 `image.dual`（杀毒已在 Handler virusScan）
  * - `onRequest` 可选提供 `${basePath}/file?key=` 下载
  *
  * @example
  * ```ts
  * const upload = uiViewUploadPlugin({
  *   localDir: "./runtime/uploads",
- *   image: { dual: true },
+ *   image: {
+ *     compression: [
+ *       { format: "avif", quality: 80 },
+ *       { format: "webp", quality: 75 },
+ *     ],
+ *     crops: [
+ *       { width: 100, height: 100, fit: "cover" },
+ *       { width: 500, height: 500, fit: "cover" },
+ *     ],
+ *   },
  *   virusScan: { enable: true },
  *   authenticate: ...,
  * });

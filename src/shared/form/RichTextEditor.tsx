@@ -2,8 +2,9 @@
  * RichTextEditor 富文本编辑器（View）。
  * WYSIWYG 编辑：加粗/斜体/下划线/删除线、标题、字号、行高、列表、引用、链接、图片（URL/上传）、表格、代码块、对齐、颜色等。
  * 正文块尽量用 `p`：聚焦时设置 `defaultParagraphSeparator` 为 `p`，并在输入时把根级裸文本包进首段 `p`（浏览器默认常用 `div` 与无包裹首段）。
- * 前景/背景色使用 {@link ColorPicker} 隐藏触发器 + 命令式 `openFromPointerEvent`；打开前克隆选区，
+ * 前景/背景色在第一次取色时加载 {@link ColorPicker}，再用隐藏触发器的 `openFromPointerEvent` 打开；打开前克隆选区，
  * 确定时再恢复，避免操作取色面板导致选区丢失而无法正确 `execCommand`。
+ * 链接、表格、图片地址等弹层在打开前加载 {@link Modal}，不进编辑器首屏。
  * 支持粘贴图片到内容区：已挂载上传插件或传了 uploadAction／onPasteImage 则走上传，否则 data URL。
  * 工具栏可配置为 simple（简单，含全屏）、default（默认）、full（全部），或完全自定义；文字颜色与背景色在三档预设中均提供。
  * 各预设工具栏首位为「编辑源码」：在 HTML 源码与可视化编辑之间切换；进入源码时会对 `innerHTML` 做缩进排版（类 Elements 结构）便于编辑。
@@ -26,10 +27,15 @@ import {
   useContext,
 } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
-import { Modal } from "../../desktop/feedback/Modal.tsx";
 import { Button } from "../basic/Button.tsx";
 import { IconType } from "../basic/icons/Type.tsx";
-import { ColorPicker, type ColorPickerHandle } from "./ColorPicker.tsx";
+import type { ColorPickerHandle } from "./ColorPicker.tsx";
+import {
+  ensureRteColorPicker,
+  ensureRteModal,
+  rteColorPicker,
+  rteModal,
+} from "./rte-overlay-load.ts";
 import {
   controlBlueFocusRing,
   controlErrorBorder,
@@ -42,12 +48,8 @@ import {
   resolveFormControlSize,
 } from "./form-control-context.ts";
 import { FormItemControlIdContext } from "./form-item-control-id.ts";
-import {
-  DEFAULT_UI_VIEW_UPLOAD_OBJECT_PATH,
-  resolveUiViewUploadAction,
-  uploadFileViaUiViewBase,
-} from "./upload-http.ts";
-import { getFormPortalBodyHost } from "./picker-portal-utils.ts";
+
+import { getFormPortalBodyHost } from "./form-portal-host.ts";
 import { isDomElement, isHtmlElement } from "../dom-guards.ts";
 import {
   applyRteFontSize,
@@ -451,7 +453,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
           });
         } else {
           rteAuxDraft1.value = "";
-          rteAuxKind.value = "imageUrl";
+          openAuxModal("imageUrl");
         }
         return;
       }
@@ -468,7 +470,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
       if (cmd === "insertTable") {
         rteAuxDraft1.value = "3";
         rteAuxDraft2.value = "3";
-        rteAuxKind.value = "tablePlain";
+        openAuxModal("tablePlain");
         return;
       }
       /** 字号：自定义 DOM 包裹，不经过 `execCommand` */
@@ -498,7 +500,17 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
           );
         }
         const pe = fromPointer ?? rteColorPickerAnchorFallback();
-        rteColorPickerRef.current?.openFromPointerEvent(pe);
+        pendingRteColorPointer.current = pe;
+        void ensureRteColorPicker().then(() => {
+          if (pendingRteColorPointer.current !== pe) return;
+          const handle = rteColorPickerRef.current;
+          if (handle) {
+            pendingRteColorPointer.current = null;
+            handle.openFromPointerEvent(pe);
+            return;
+          }
+          rteColorPickerMounted.value = true;
+        });
         return;
       }
       if (cmd === "insertHorizontalRule") {
@@ -515,7 +527,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
       if (cmd === "insertTableWithHeader") {
         rteAuxDraft1.value = "4";
         rteAuxDraft2.value = "3";
-        rteAuxKind.value = "tableHeader";
+        openAuxModal("tableHeader");
         return;
       }
       if (cmd === "superscript" || cmd === "subscript") {
@@ -598,12 +610,12 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
         return;
       }
       if (cmd === "exportContent") {
-        rteAuxKind.value = "export";
+        openAuxModal("export");
         return;
       }
       if (cmd === "shortcuts") {
         rteAuxMessage.value = m.shortcutsModal.body;
-        rteAuxKind.value = "shortcuts";
+        openAuxModal("shortcuts");
         return;
       }
       if (cmd === "insertCodeBlock") {
@@ -706,6 +718,12 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
     | "info";
 
   const rteAuxKind = createSignal<RteAuxModalKind>("none");
+  /** 弹层模块到了再打开，避免编辑器首屏带上 Modal。 */
+  const openAuxModal = (kind: Exclude<RteAuxModalKind, "none">) => {
+    void ensureRteModal().then(() => {
+      rteAuxKind.value = kind;
+    });
+  };
   const rteAuxDraft1 = createSignal("");
   const rteAuxDraft2 = createSignal("");
   const rteAuxMessage = createSignal("");
@@ -743,6 +761,11 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
   const rteColorPickerRef: { current: ColorPickerHandle | null } = {
     current: null,
   };
+  /** 第一次取色之后才挂上 ColorPicker；关闭面板不卸载，下次打开不用再等模块。 */
+  const rteColorPickerMounted = createSignal(false);
+  const pendingRteColorPointer: {
+    current: { clientX: number; clientY: number } | null;
+  } = { current: null };
   /**
    * 取色面板是否打开；为 true 时与链接 Modal 一样禁止用滞后的受控 `value` 写编辑区 `innerHTML`。
    */
@@ -782,7 +805,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
    */
   const openRteAuxInfo = (message: string) => {
     rteAuxMessage.value = message;
-    rteAuxKind.value = "info";
+    openAuxModal("info");
   };
 
   /**
@@ -890,7 +913,9 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
       rteSavedLinkSelectionRange = cloneEditorSelectionRangeIfInside(ed);
     }
     linkUrlDraft.value = "";
-    linkModalOpen.value = true;
+    void ensureRteModal().then(() => {
+      linkModalOpen.value = true;
+    });
   };
 
   /**
@@ -929,6 +954,8 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
    */
   createRenderEffect(() => {
     if (!linkModalOpen.value) return;
+    const Modal = rteModal;
+    if (Modal == null) return;
     const host = getFormPortalBodyHost();
     if (host == null) return;
     const root = createPortal(
@@ -997,6 +1024,8 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
    */
   createRenderEffect(() => {
     if (rteAuxKind.value === "none") return;
+    const Modal = rteModal;
+    if (Modal == null) return;
     const host = getFormPortalBodyHost();
     if (host == null) return;
     const root = createPortal(
@@ -1225,6 +1254,76 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
   });
 
   /**
+   * 取色器不放进主 getter：读 `rteColorPickerMounted` 会把整棵编辑器重挂，选区会丢。
+   * 挂到 body 后，由下面的 effect 用已经存好的坐标打开面板。
+   */
+  createRenderEffect(() => {
+    if (!rteColorPickerMounted.value) return;
+    const ColorPicker = rteColorPicker;
+    if (ColorPicker == null) return;
+    const host = getFormPortalBodyHost();
+    if (host == null) return;
+    const root = createPortal(
+      () => (
+        <ColorPicker
+          hideTrigger
+          pickerRef={rteColorPickerRef}
+          id={`${editorId}-rte-cp`}
+          value={rteAuxDraft1.value}
+          hideFocusRing={hideFocusRing}
+          class="w-0 min-w-0"
+          onInput={(e: Event) => {
+            rteAuxDraft1.value = (e.target as HTMLInputElement).value;
+          }}
+          onChange={(e: Event) => {
+            rteAuxDraft1.value = (e.target as HTMLInputElement).value;
+          }}
+          onOpenChange={(open: boolean) => {
+            rteColorPickerOpen.value = open;
+          }}
+          onApply={(hex: string) => {
+            const cmd = rteAuxColorCmd;
+            const color = hex.trim();
+            if (!color) return;
+            const ed = document.getElementById(editorId) as
+              | HTMLDivElement
+              | null;
+            if (!ed) return;
+            const saved = rteSavedColorSelectionRange;
+            rteSavedColorSelectionRange = null;
+            rteRedoEligibleAfterUndo = false;
+            applyRteForeOrBackColor(ed, saved, cmd, color);
+            emitChange();
+            queueMicrotask(() => refreshHistoryNavState());
+          }}
+        />
+      ),
+      host,
+    );
+    onCleanup(() => {
+      root.unmount();
+    });
+  });
+
+  createEffect(() => {
+    if (!rteColorPickerMounted.value) return;
+    const pe = pendingRteColorPointer.current;
+    if (!pe) return;
+    let tries = 0;
+    const tryOpen = () => {
+      if (pendingRteColorPointer.current !== pe) return;
+      const handle = rteColorPickerRef.current;
+      if (!handle) {
+        if (tries++ < 30) requestAnimationFrame(tryOpen);
+        return;
+      }
+      pendingRteColorPointer.current = null;
+      handle.openFromPointerEvent(pe);
+    };
+    tryOpen();
+  });
+
+  /**
    * 通用工具栏 Modal 打开后聚焦首个输入框（导出/说明类无输入则跳过）。
    */
   createEffect(() => {
@@ -1254,15 +1353,16 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
       const url = await onPasteImage(fileOrBlob);
       return url || undefined;
     }
-    const action = resolveUiViewUploadAction(uploadAction);
+    const http = await import("./upload-http.ts");
+    const action = http.resolveUiViewUploadAction(uploadAction);
     if (action) {
       const file = fileOrBlob instanceof File ? fileOrBlob : new File(
         [fileOrBlob],
         `paste-${Date.now()}.png`,
         { type: fileOrBlob.type || "image/png" },
       );
-      return await uploadFileViaUiViewBase(action, file, {
-        path: DEFAULT_UI_VIEW_UPLOAD_OBJECT_PATH,
+      return await http.uploadFileViaUiViewBase(action, file, {
+        path: http.DEFAULT_UI_VIEW_UPLOAD_OBJECT_PATH,
         withCredentials: true,
       });
     }
@@ -2102,36 +2202,6 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
         class="hidden"
         aria-hidden="true"
         onChange={handleUploadChange}
-      />
-      <ColorPicker
-        hideTrigger
-        pickerRef={rteColorPickerRef}
-        id={`${editorId}-rte-cp`}
-        value={rteAuxDraft1.value}
-        hideFocusRing={hideFocusRing}
-        class="w-0 min-w-0"
-        onInput={(e: Event) => {
-          rteAuxDraft1.value = (e.target as HTMLInputElement).value;
-        }}
-        onChange={(e: Event) => {
-          rteAuxDraft1.value = (e.target as HTMLInputElement).value;
-        }}
-        onOpenChange={(open: boolean) => {
-          rteColorPickerOpen.value = open;
-        }}
-        onApply={(hex: string) => {
-          const cmd = rteAuxColorCmd;
-          const color = hex.trim();
-          if (!color) return;
-          const ed = document.getElementById(editorId) as HTMLDivElement | null;
-          if (!ed) return;
-          const saved = rteSavedColorSelectionRange;
-          rteSavedColorSelectionRange = null;
-          rteRedoEligibleAfterUndo = false;
-          applyRteForeOrBackColor(ed, saved, cmd, color);
-          emitChange();
-          queueMicrotask(() => refreshHistoryNavState());
-        }}
       />
       <RteWordCountReactiveIsland />
     </div>

@@ -13,6 +13,7 @@ import { uiViewText } from "../../locale.ts";
 export {
   DEFAULT_UI_VIEW_UPLOAD_BASE_PATH,
   DEFAULT_UI_VIEW_UPLOAD_OBJECT_PATH,
+  fileMatchesAccept,
   getConfiguredUiViewUploadBasePath,
   injectUiViewUploadBasePathHtml,
   isSafeUiViewUploadBasePath,
@@ -43,6 +44,54 @@ export function uploadActionWithPhase(action: string, phase: string): string {
     const sep = action.includes("?") ? "&" : "?";
     return `${action}${sep}phase=${encodeURIComponent(phase)}`;
   }
+}
+
+/**
+ * 从 complete JSON 取出列表预览地址。
+ * 有尺寸图时用面积最小的那档：主格式给 `previewSrc`，下一种格式给 `previewCompatSrc`。
+ * 没有 `data.images` 时两个字段都空，调用方改用 `url`。
+ */
+export function uploadPreviewFromCompleteBody(body: unknown): {
+  previewSrc?: string;
+  previewCompatSrc?: string;
+} {
+  if (body == null || typeof body !== "object") return {};
+  const data = (body as { data?: unknown }).data;
+  if (data == null || typeof data !== "object") return {};
+  const images = (data as { images?: unknown }).images;
+  if (images == null || typeof images !== "object") return {};
+  const original = (images as { original?: unknown }).original;
+  const crops = (images as { crops?: unknown }).crops;
+  if (original == null || typeof original !== "object") return {};
+  const formats = Object.keys(original as Record<string, unknown>);
+  const primary = formats[0];
+  const compat = formats[1];
+  let source: Record<string, unknown> = original as Record<string, unknown>;
+  if (Array.isArray(crops) && crops.length > 0) {
+    let best = crops[0] as Record<string, unknown>;
+    let bestArea = Number(best.width) * Number(best.height);
+    for (const crop of crops.slice(1)) {
+      if (crop == null || typeof crop !== "object") continue;
+      const row = crop as Record<string, unknown>;
+      const area = Number(row.width) * Number(row.height);
+      if (Number.isFinite(area) && area < bestArea) {
+        best = row;
+        bestArea = area;
+      }
+    }
+    source = best;
+  }
+  const urlOf = (format?: string): string | undefined => {
+    if (!format) return undefined;
+    const slot = source[format];
+    if (slot == null || typeof slot !== "object") return undefined;
+    const url = (slot as { url?: unknown }).url;
+    return typeof url === "string" && url.length > 0 ? url : undefined;
+  };
+  return {
+    previewSrc: urlOf(primary),
+    previewCompatSrc: urlOf(compat),
+  };
 }
 
 /**
@@ -289,31 +338,6 @@ export async function uploadFilePhasedChunks(
   return finalUrl;
 }
 
-/**
- * 判断文件是否满足 `accept`（用于拖拽；与原生 input accept 语义大致对齐）。
- *
- * @param file 文件
- * @param accept 逗号分隔，如 `image/*,.pdf`
- */
-export function fileMatchesAccept(file: File, accept?: string): boolean {
-  if (accept == null || accept.trim() === "") return true;
-  const tokens = accept.split(",").map((s) => s.trim()).filter(Boolean);
-  for (const t of tokens) {
-    if (t.startsWith(".")) {
-      const ext = t.toLowerCase();
-      if (file.name.toLowerCase().endsWith(ext)) return true;
-      continue;
-    }
-    if (t.endsWith("/*")) {
-      const prefix = t.slice(0, -1);
-      if (file.type.startsWith(prefix)) return true;
-      continue;
-    }
-    if (file.type === t || file.type === t.toLowerCase()) return true;
-  }
-  return false;
-}
-
 export interface UploadViaUiViewBaseOptions {
   method?: string;
   headers?: Record<string, string>;
@@ -324,6 +348,11 @@ export interface UploadViaUiViewBaseOptions {
   /** 透传 init JSON 的 path（会话目录等） */
   path?: string;
   getValueFromResponse?: (res: Response) => Promise<string>;
+  /**
+   * complete 的 JSON 体。用来取 `data.images`，不改变返回的 `url` 字符串。
+   * 读的是 clone，不影响 {@link getValueFromResponse}。
+   */
+  inspectResponse?: (body: unknown) => void;
 }
 
 /**
@@ -350,6 +379,7 @@ export async function uploadFileViaUiViewBase(
     onProgress,
     path,
     getValueFromResponse = defaultGetUploadResultUrl,
+    inspectResponse,
   } = options;
   const cred = withCredentials ? "include" : "same-origin";
   const chunks = Math.max(1, Math.ceil(file.size / chunkSize));
@@ -451,6 +481,16 @@ export async function uploadFileViaUiViewBase(
         credentials: cred,
         signal: sig,
       });
+      if (inspectResponse) {
+        const ct = r.headers.get("content-type") ?? "";
+        if (ct.includes("application/json")) {
+          try {
+            inspectResponse(await r.clone().json());
+          } catch {
+            /* 预览信息缺失时仍用 url */
+          }
+        }
+      }
       finalUrl = await getValueFromResponse(r);
     },
   });

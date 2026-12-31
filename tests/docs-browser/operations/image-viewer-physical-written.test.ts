@@ -43,6 +43,18 @@ async function activeSrc(d: Locator) {
   });
 }
 
+/** 外链样图首屏解码经常超过 driver 里的 4 秒。 */
+async function eventuallySlow(
+  probe: () => boolean | Promise<boolean>,
+): Promise<void> {
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    if (await probe()) return;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
+  expect(await probe()).toBe(true);
+}
+
 async function thumbOpacity(d: Locator, index: number) {
   return await d.getByRole("button", { name: `第 ${index + 1} 张` }).evaluate(
     (node) => getComputedStyle(node).opacity,
@@ -75,17 +87,19 @@ describe("ImageViewer physical written", () => {
         await waitOpen(p, 1);
         const d = viewer(p);
         expect(await d.getAttribute("aria-modal")).toBe("true");
-        await eventually(async () =>
+        await eventuallySlow(async () =>
           (await activeSrc(d)).includes("picsum.photos/id/10/800/600")
         );
+        await eventually(async () => (await thumbOpacity(d, 1)) === "1");
         expect(await thumbOpacity(d, 1)).toBe("1");
         expect(await thumbOpacity(d, 0)).toBe("0.6");
 
         await d.getByRole("button", { name: "下一张" }).click();
         await waitOpen(p, 2);
-        await eventually(async () =>
+        await eventuallySlow(async () =>
           (await activeSrc(d)).includes("picsum.photos/id/100/800/600")
         );
+        await eventually(async () => (await thumbOpacity(d, 2)) === "1");
         expect(await thumbOpacity(d, 2)).toBe("1");
 
         await d.getByRole("button", { name: "上一张" }).click();
@@ -93,7 +107,7 @@ describe("ImageViewer physical written", () => {
 
         await d.getByRole("button", { name: "第 5 张" }).click();
         await waitOpen(p, 4);
-        await eventually(async () =>
+        await eventuallySlow(async () =>
           (await activeSrc(d)).includes("picsum.photos/id/1001/800/600")
         );
 
@@ -135,7 +149,7 @@ describe("ImageViewer physical written", () => {
           .click();
         await waitOpen(p, 0);
         let d = viewer(p);
-        await eventually(async () =>
+        await eventuallySlow(async () =>
           (await activeSrc(d)).includes("picsum.photos/id/1/800/600")
         );
         await p.keyboard.press("ArrowRight");
@@ -148,19 +162,52 @@ describe("ImageViewer physical written", () => {
         await root.getByRole("button", { name: "滑动 (slide)" }).click();
         await waitOpen(p, 0);
         d = viewer(p);
-        await eventually(async () =>
+        await eventuallySlow(async () =>
           (await activeSrc(d)).includes("picsum.photos/id/1/800/600")
         );
-        // 遮罩是 dialog 的直接子节点；顶栏 `p-3` 会盖住 (4,4)，需点在工具栏之下、左右翻页钮之上的露出区域。
-        const mask = d.locator(":scope > div.absolute.inset-0").first();
-        const box = await mask.boundingBox();
-        if (!box) throw new Error("ImageViewer mask missing");
-        await mask.click({
-          position: {
-            x: 16,
-            y: Math.min(120, Math.max(72, Math.round(box.height * 0.15))),
-          },
+        // 空白关闭看的是已解码位图外的落点。尺寸未知时不会关，所以先等 naturalWidth。
+        await eventuallySlow(async () =>
+          await d.locator("[role='presentation'] img").evaluateAll((nodes) =>
+            nodes.some((node) => {
+              const image = node as HTMLImageElement;
+              return getComputedStyle(image).opacity === "1" &&
+                image.naturalWidth > 0;
+            })
+          )
+        );
+        const point = await d.locator(".cursor-grab").evaluate((node) => {
+          const images = [
+            ...node.querySelectorAll("img"),
+          ] as HTMLImageElement[];
+          const img = images.find((image) =>
+            getComputedStyle(image).opacity === "1" && image.naturalWidth > 0
+          );
+          if (!img) return null;
+          const rect = img.getBoundingClientRect();
+          const fit = Math.min(
+            rect.width / img.naturalWidth,
+            rect.height / img.naturalHeight,
+          );
+          const drawW = img.naturalWidth * fit;
+          const drawH = img.naturalHeight * fit;
+          const offX = (rect.width - drawW) / 2;
+          const offY = (rect.height - drawH) / 2;
+          if (offY > 8) {
+            return {
+              x: rect.left + rect.width / 2,
+              y: rect.top + offY - 6,
+            };
+          }
+          if (offX > 8) {
+            return {
+              x: rect.left + offX - 6,
+              y: rect.top + rect.height * 0.25,
+            };
+          }
+          return null;
         });
+        if (!point) throw new Error("ImageViewer blank point missing");
+        await p.mouse.click(point.x, point.y);
         await eventually(async () => await d.count() === 0);
       },
       DOCS_BROWSER_CONFIG,

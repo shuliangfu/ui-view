@@ -433,13 +433,14 @@ export type DataTitleType = Exclude<Tone, "default">;
 /**
  * DataPanel／DataView 标题栏底色／标题色。取消 Card 自带底边，改由工具栏用相同的
  * `border-y` 画出上下两条同样淡的分隔线（浅色 slate-300，深色 slate-600/40）。
- * 背景与文字色复用 Alert 的 success／info／warning／error token。
+ * 背景与文字色复用 Alert 的 success／warning／error token。
+ * 默认 info 的深色条改与代码块标题栏相同（`dark:bg-slate-700/50`、`dark:text-slate-300`），浅色仍是 info 蓝。
  */
 export const HEADER_BAR_TYPE_CLS: Record<DataTitleType, string> = {
   success:
     "!border-b-0 bg-green-50 dark:bg-green-950/40 text-green-800 dark:text-green-200",
   info:
-    "!border-b-0 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200",
+    "!border-b-0 bg-blue-50 dark:bg-slate-700/50 text-blue-800 dark:text-slate-300",
   warning:
     "!border-b-0 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200",
   danger:

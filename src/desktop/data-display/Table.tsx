@@ -35,6 +35,7 @@ import {
   type TableMessages,
   type TableProps,
 } from "./table-types.ts";
+import { ensureTableEditor } from "./table-editor-load.ts";
 import {
   isEditableConfig,
   paginationPadXClasses,
@@ -186,6 +187,12 @@ export function Table<T = unknown>(
     pendingEditRefocusCount = { current: 0 };
     pendingEditTextSelectionRef = { current: null };
   }
+
+  /**
+   * 数字 / 日期 / 时间列要先等编辑器模块到了再进入编辑，避免空格子闪一下。
+   * 后一次双击使序号加一，先发出的加载结果不再改 `editingCell`。
+   */
+  let editEnterTicket = 0;
 
   /** 双击进入编辑时聚焦一次，光标置于文本末尾（避免默认在行首） */
   createEffect(() => {
@@ -1079,6 +1086,25 @@ export function Table<T = unknown>(
                                         onDblClick={(e: Event) => {
                                           e.stopPropagation();
                                           if (!canActivate) return;
+                                          const kind = edResolved.type;
+                                          const ticket = ++editEnterTicket;
+                                          if (
+                                            kind === "number" ||
+                                            kind === "date" ||
+                                            kind === "time"
+                                          ) {
+                                            void (async () => {
+                                              await ensureTableEditor(kind);
+                                              if (ticket !== editEnterTicket) {
+                                                return;
+                                              }
+                                              editingCell.value = {
+                                                rowKey: key,
+                                                columnKey: col.key,
+                                              };
+                                            })();
+                                            return;
+                                          }
                                           editingCell.value = {
                                             rowKey: key,
                                             columnKey: col.key,

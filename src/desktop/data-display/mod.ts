@@ -191,7 +191,6 @@ export {
 } from "./data-panel-messages.ts";
 export {
   assignColumnProps,
-  buildExportFile,
   columnSortKey,
   columnTableClass,
   columnWidthStyle,
@@ -217,6 +216,7 @@ export {
   sumColumnTotals,
   validateForm,
 } from "./data-panel-utils.ts";
+export { buildExportFile } from "./data-panel-export.ts";
 export type { ModalShellWidth } from "./data-panel-types.ts";
 export {
   type ApiDataSource,

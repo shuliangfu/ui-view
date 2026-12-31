@@ -31,7 +31,7 @@ import {
 import {
   pickerPortalZClass,
   resolvePickerViewportAttach,
-} from "./picker-portal-utils.ts";
+} from "./picker-portal-attach.ts";
 import { localizedDefaults } from "../../locale.ts";
 
 /** 候选选项 */

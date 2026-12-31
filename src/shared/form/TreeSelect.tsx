@@ -27,7 +27,8 @@ import {
 import {
   pickerPortalZClass,
   resolvePickerViewportAttach,
-} from "./picker-portal-utils.ts";
+} from "./picker-portal-attach.ts";
+import { ensurePickerPortalUtils } from "./picker-portal-load.ts";
 import { twMerge } from "tailwind-merge";
 import { IconChevronDown } from "../basic/icons/ChevronDown.tsx";
 import {
@@ -437,10 +438,14 @@ function TreeSelectDropdownBranch(props: Omit<TreeSelectProps, "appearance">) {
               return;
             }
             queueMicrotask(() => {
-              if (!disabled && !loading && !openState.value) {
+              void (async () => {
+                if (disabled || loading || openState.value) return;
                 refreshViewportAttach();
+                // 视口模式先加载定位，再展开，避免 listbox 仍 visibility:hidden 时 aria-expanded 已是 true。
+                if (useViewportPanel()) await ensurePickerPortalUtils();
+                if (disabled || loading || openState.value) return;
                 openState.value = true;
-              }
+              })();
             });
           }}
         >

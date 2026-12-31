@@ -11,6 +11,20 @@ function panelOf(page: Page, key: string): Locator {
   return page.getByTestId(`panel-${key}`);
 }
 
+/**
+ * 把计算后的文字色折成 0–765。rgb 通道相加；oklch 用亮度 L 乘 765。
+ * 浅色字（slate-300、blue-200）大于 300，浅色模式下的 blue-800 低于 300。
+ */
+function lightTextScore(color: string): number {
+  const rgb = color.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
+  if (rgb) return Number(rgb[1]) + Number(rgb[2]) + Number(rgb[3]);
+  const oklch = color.match(/oklch\(\s*([\d.]+)(%?)/);
+  if (!oklch) throw new Error(`unparsed color: ${color}`);
+  const n = Number(oklch[1]);
+  const l = oklch[2] === "%" || n > 1 ? n / 100 : n;
+  return l * 765;
+}
+
 async function openPage(
   t: TestContext | undefined,
   width: number,
@@ -264,10 +278,8 @@ describe("DataPanel pending physical written", () => {
         const color = await panel.getByTestId("data-panel").evaluate((el) =>
           getComputedStyle(el).color
         );
-        const m = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-        expect(m).not.toBeNull();
-        const [r, g, b] = [Number(m![1]), Number(m![2]), Number(m![3])];
-        expect(r + g + b).toBeGreaterThan(300);
+        // 文档主题把 blue 写成十六进制，计算值是 rgb；slate-300 仍是 Tailwind 默认 oklch。
+        expect(lightTextScore(color)).toBeGreaterThan(300);
       },
       DOCS_BROWSER_CONFIG,
     );

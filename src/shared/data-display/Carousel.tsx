@@ -36,7 +36,7 @@ import { twMerge } from "tailwind-merge";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
 import { IconChevronLeft } from "../basic/icons/ChevronLeft.tsx";
 import { IconChevronRight } from "../basic/icons/ChevronRight.tsx";
-import { IMAGE_BUILTIN_FALLBACK_SRC } from "./Image.tsx";
+import { IMAGE_BUILTIN_FALLBACK_SRC } from "./image-fallback-src.ts";
 
 import type {
   CarouselConcreteTransitionEffect,

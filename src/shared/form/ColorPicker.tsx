@@ -34,11 +34,9 @@ import {
 import { Input } from "./Input.tsx";
 import type { SizeVariant } from "../types.ts";
 import {
-  pickerPortalZClass,
-  registerPickerFixedOverlayPositionAndOutsideClick,
-  registerPointerDownOutside,
-  resolvePickerViewportAttach,
-} from "./picker-portal-utils.ts";
+  ensurePickerPortalUtils,
+  loadedPickerPortal,
+} from "./picker-portal-load.ts";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
 import { localizedDefaults } from "../../locale.ts";
@@ -997,18 +995,22 @@ export function ColorPicker(props: ColorPickerProps): JSXRenderable {
     if (props.disabled) return;
     if (panelOpen.value) cancelPanel();
     globalThis.queueMicrotask(() => {
-      if (props.disabled) return;
-      closedOptimisticHexRef.current = null;
-      const origin = controlledHex();
-      panelOriginHex.current = origin;
-      applyHexToHsv(origin);
-      const p = clampFloatingPanelPosition(clientX, clientY);
-      panelFloatX.value = p.left;
-      panelFloatY.value = p.top;
-      panelLayout.value = "floating";
-      panelOpen.value = true;
-      registerDropdownEsc(cancelPanel);
-      props.onOpenChange?.(true);
+      void (async () => {
+        if (props.disabled) return;
+        await ensurePickerPortalUtils();
+        if (props.disabled) return;
+        closedOptimisticHexRef.current = null;
+        const origin = controlledHex();
+        panelOriginHex.current = origin;
+        applyHexToHsv(origin);
+        const p = clampFloatingPanelPosition(clientX, clientY);
+        panelFloatX.value = p.left;
+        panelFloatY.value = p.top;
+        panelLayout.value = "floating";
+        panelOpen.value = true;
+        registerDropdownEsc(cancelPanel);
+        props.onOpenChange?.(true);
+      })();
     });
   };
 
@@ -1019,21 +1021,25 @@ export function ColorPicker(props: ColorPickerProps): JSXRenderable {
   const openPanel = () => {
     if (props.disabled) return;
     globalThis.queueMicrotask(() => {
-      if (props.disabled) return;
-      closedOptimisticHexRef.current = null;
-      /** 与 DatePicker `panelAttach` 对齐：表格等场景避免 absolute 浮层被裁切 */
-      panelLayout.value = resolvePickerViewportAttach(
-          props.panelAttach,
-          triggerRef.current,
-        )
-        ? "viewport"
-        : "anchored";
-      const origin = controlledHex();
-      panelOriginHex.current = origin;
-      applyHexToHsv(origin);
-      panelOpen.value = true;
-      registerDropdownEsc(cancelPanel);
-      props.onOpenChange?.(true);
+      void (async () => {
+        if (props.disabled) return;
+        await ensurePickerPortalUtils();
+        if (props.disabled) return;
+        closedOptimisticHexRef.current = null;
+        /** 与 DatePicker `panelAttach` 对齐：表格等场景避免 absolute 浮层被裁切 */
+        panelLayout.value = loadedPickerPortal().resolvePickerViewportAttach(
+            props.panelAttach,
+            triggerRef.current,
+          )
+          ? "viewport"
+          : "anchored";
+        const origin = controlledHex();
+        panelOriginHex.current = origin;
+        applyHexToHsv(origin);
+        panelOpen.value = true;
+        registerDropdownEsc(cancelPanel);
+        props.onOpenChange?.(true);
+      })();
     });
   };
 
@@ -1257,7 +1263,7 @@ export function ColorPicker(props: ColorPickerProps): JSXRenderable {
                 "pointer-events-auto flex min-w-[288px] max-w-[min(100vw-1rem,20rem)] flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-600 dark:bg-slate-800",
                 panelLayout.value === "floating" ||
                   panelLayout.value === "viewport"
-                  ? twMerge("fixed", pickerPortalZClass)
+                  ? twMerge("fixed", loadedPickerPortal().pickerPortalZClass)
                   : "absolute left-0 top-full z-1070 mt-1",
               )}
             style={() =>
@@ -1282,31 +1288,34 @@ export function ColorPicker(props: ColorPickerProps): JSXRenderable {
                 if (outsidePanelEl.current !== el) return;
                 const layout = panelLayout.value;
                 if (layout === "floating") {
-                  outsidePointerCleanup.dispose = registerPointerDownOutside(
-                    el,
-                    cancelPanel,
-                    hideTrigger ? undefined : triggerRef,
-                  );
+                  outsidePointerCleanup.dispose = loadedPickerPortal()
+                    .registerPointerDownOutside(
+                      el,
+                      cancelPanel,
+                      hideTrigger ? undefined : triggerRef,
+                    );
                 } else if (layout === "viewport") {
-                  registerPickerFixedOverlayPositionAndOutsideClick(
-                    el,
-                    triggerRef,
-                    cancelPanel,
-                    outsidePointerCleanup,
-                    pickerAnchorScrollCleanup,
-                    { panelMinWidth: 288 },
-                    undefined,
-                  );
+                  loadedPickerPortal()
+                    .registerPickerFixedOverlayPositionAndOutsideClick(
+                      el,
+                      triggerRef,
+                      cancelPanel,
+                      outsidePointerCleanup,
+                      pickerAnchorScrollCleanup,
+                      { panelMinWidth: 288 },
+                      undefined,
+                    );
                 } else {
-                  registerPickerFixedOverlayPositionAndOutsideClick(
-                    el,
-                    triggerRef,
-                    cancelPanel,
-                    outsidePointerCleanup,
-                    pickerAnchorScrollCleanup,
-                    { panelMinWidth: 288 },
-                    { fixedToViewport: false },
-                  );
+                  loadedPickerPortal()
+                    .registerPickerFixedOverlayPositionAndOutsideClick(
+                      el,
+                      triggerRef,
+                      cancelPanel,
+                      outsidePointerCleanup,
+                      pickerAnchorScrollCleanup,
+                      { panelMinWidth: 288 },
+                      { fixedToViewport: false },
+                    );
                 }
               });
             }}

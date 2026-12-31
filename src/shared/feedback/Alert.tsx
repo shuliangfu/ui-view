@@ -6,7 +6,7 @@
 
 import { twMerge } from "tailwind-merge";
 import { createSignal, type JSXRenderable } from "@dreamer/view";
-import { Popconfirm } from "../../desktop/feedback/Popconfirm.tsx";
+import { ensurePopconfirm, loadedPopconfirm } from "./popconfirm-load.ts";
 import { isAlertClosed, writeAlertCloseCookie } from "./alert-close-cookie.ts";
 
 export {
@@ -128,6 +128,7 @@ export function Alert(props: AlertProps): JSXRenderable {
         const description = props.description;
         const showIcon = props.showIcon ?? true;
         const closeConfirm = props.closeConfirm?.trim() || undefined;
+        const Popconfirm = closeConfirm ? loadedPopconfirm() : null;
         const closable = props.closable ?? Boolean(closeConfirm || closeKey);
         const banner = props.banner ?? false;
         const action = props.action;
@@ -166,6 +167,7 @@ export function Alert(props: AlertProps): JSXRenderable {
               onClick={() => {
                 if (closeConfirm) {
                   confirmOpen.value = true;
+                  void ensurePopconfirm();
                   return;
                 }
                 persistAndDismiss();
@@ -206,7 +208,7 @@ export function Alert(props: AlertProps): JSXRenderable {
               {children != null && <div class="mt-2">{children}</div>}
             </div>
             {action != null && <div class="shrink-0">{action}</div>}
-            {closeConfirm && closeBtn
+            {Popconfirm && closeBtn && closeConfirm
               ? (
                 <Popconfirm
                   open={confirmOpen}

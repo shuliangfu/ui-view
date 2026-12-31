@@ -36,13 +36,10 @@ import {
   resolveRowActionCtrl,
 } from "./data-panel-types.ts";
 import {
-  buildXlsx,
   neutralizeFormula,
-  XLSX_MIME,
-  type XlsxCell,
   xmlEscape,
   xmlUnescape,
-} from "./data-panel-xlsx.ts";
+} from "./data-panel-text.ts";
 import { DATA_PANEL_MOBILE_MAX_PX } from "./data-panel-viewport.ts";
 
 const p2 = (n: number) => String(n).padStart(2, "0");
@@ -1346,8 +1343,14 @@ export interface BuildExportOptions {
 const csvCell = (s: string) =>
   /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 
-/** 构建 xlsx / csv / json / xml / html 导出文件（仅处理传入的 rows；分页拉取由组件完成） */
-export function buildExportFile(o: BuildExportOptions): ExportFile {
+/** 导出前的表头和单元格文本。xlsx 与文本格式共用，本身不加载工作簿。 */
+export function buildExportTable(o: BuildExportOptions): {
+  columns: ResolvedColumn[];
+  rows: Row[];
+  heads: string[];
+  table: string[][];
+  filename: string;
+} {
   const columns = o.columns.map((c): ResolvedColumn => ({
     ...c,
     prop: c.prop ?? "",
@@ -1360,36 +1363,18 @@ export function buildExportFile(o: BuildExportOptions): ExportFile {
   );
   const stamp = o.dateStamp ??
     new Date().toISOString().slice(0, 10).replaceAll("-", "");
-  const filename = `${o.basename}-${stamp}`;
+  return { columns, rows, heads, table, filename: `${o.basename}-${stamp}` };
+}
+
+/**
+ * csv / json / xml / html。
+ * xlsx 由 `buildExportFile` 单独构建，避免本模块静态依赖 ZIP 写入。
+ */
+export function buildTextExportFile(o: BuildExportOptions): ExportFile {
+  const { columns, rows, heads, table, filename } = buildExportTable(o);
   switch (o.format) {
-    case "xlsx": {
-      const bodyRows: XlsxCell[][] = rows.map((r, i) =>
-        columns.map((c, j) => {
-          const raw = r[colProp(c)];
-          if (
-            (c.type === "number" || c.type === "money") && raw !== null &&
-            raw !== "" && raw !== undefined && Number.isFinite(Number(raw))
-          ) return Number(raw);
-          return neutralizeFormula(table[i][j]);
-        })
-      );
-      const hasTotals = o.totals && Object.keys(o.totals).length > 0;
-      const footer = hasTotals
-        ? columns.map((c, i) =>
-          i === 0 ? o.messages.total : (o.totals![c.prop] ?? "")
-        )
-        : undefined;
-      return {
-        filename: `${filename}.xlsx`,
-        mime: XLSX_MIME,
-        data: buildXlsx({
-          name: o.title,
-          headers: heads,
-          rows: bodyRows,
-          footer,
-        }),
-      };
-    }
+    case "xlsx":
+      throw new Error("xlsx export is built by buildExportFile");
     case "csv": {
       const lines = [heads, ...table].map((r) =>
         r.map((c) => csvCell(neutralizeFormula(c))).join(",")

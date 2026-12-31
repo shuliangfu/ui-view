@@ -20,14 +20,21 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
-import {
-  type AutoPopPlacement,
-  computeArrowAnchorStyle,
-  computeAutoPopFixedStyle,
-  type FullPopStylePlacement,
-  popArrowSide,
-  type PopSize,
+import type {
+  AutoPopPlacement,
+  FullPopStylePlacement,
+  PopSize,
 } from "./popFixedStyle.ts";
+import {
+  computeArrowAnchorStyle,
+  popArrowSide,
+} from "../../shared/feedback/pop-arrow-style.ts";
+import {
+  ensurePopFixedStyle,
+  loadedPopFixed,
+  popFixedRevision,
+  popFixedStyle,
+} from "../../shared/feedback/pop-fixed-load.ts";
 
 /** 含 `auto`：优选上方并在贴边时翻转；写死方位不翻转 */
 export type PopoverPlacement = AutoPopPlacement;
@@ -212,10 +219,15 @@ export function Popover(props: PopoverProps): JSXRenderable {
    * 显示浮层时：rAF 循环 + resize 复用与 Dropdown/Popconfirm 同策略，保证全页与容器内滚动不脱节。
    */
   createEffect(() => {
+    void popFixedRevision.value;
     if (!isOpen() || typeof globalThis.window === "undefined") {
       portalFixedStyle.value = {};
       popupSize.value = { width: 0, height: 0 };
       arrowStyle.value = {};
+      return;
+    }
+    if (!popFixedStyle) {
+      void ensurePopFixedStyle();
       return;
     }
     void preferred;
@@ -232,7 +244,7 @@ export function Popover(props: PopoverProps): JSXRenderable {
           }
         }
       }
-      const computed = computeAutoPopFixedStyle(
+      const computed = loadedPopFixed().computeAutoPopFixedStyle(
         tr,
         preferred,
         popupSize.value,
@@ -333,12 +345,21 @@ export function Popover(props: PopoverProps): JSXRenderable {
     >
       {children}
       {typeof globalThis.document !== "undefined" && (
-        <Show when={() => isOpen()}>
+        <Show
+          when={() => {
+            if (!isOpen()) return false;
+            void popFixedRevision.value;
+            if (!popFixedStyle) {
+              void ensurePopFixedStyle();
+              return false;
+            }
+            return true;
+          }}
+        >
           <Portal mount={globalThis.document.body}>
             <div
               class="pointer-events-auto fixed z-50 min-w-0 max-w-[min(320px,calc(100vw-1rem))] overflow-visible transition-opacity duration-150"
-              style={() =>
-                portalFixedStyle.value}
+              style={() => portalFixedStyle.value}
               data-dreamer-placement={() => resolvedPlacement.value}
               onMouseEnter={onHoverEnter as (e: Event) => void}
               onMouseLeave={onHoverLeave as (e: Event) => void}

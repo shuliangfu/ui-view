@@ -19,7 +19,7 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
-import { computeArrowAnchorStyle } from "../../shared/feedback/popFixedStyle.ts";
+import { computeArrowAnchorStyle } from "../../shared/feedback/pop-arrow-style.ts";
 
 export type DropdownPlacement =
   | "bottom"

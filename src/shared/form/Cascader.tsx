@@ -50,7 +50,8 @@ import {
 import {
   pickerPortalZClass,
   resolvePickerViewportAttach,
-} from "./picker-portal-utils.ts";
+} from "./picker-portal-attach.ts";
+import { ensurePickerPortalUtils } from "./picker-portal-load.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
 import { localizedDefaults } from "../../locale.ts";
 
@@ -705,11 +706,19 @@ function CascaderDropdownPanel(props: CascaderProps) {
   });
 
   const openPanel = () => {
-    if (disabled) return;
-    refreshViewportAttach();
-    const path = selected.read();
-    pathInPanel.value = [...path];
-    openState.value = true;
+    if (disabled || loading) return;
+    queueMicrotask(() => {
+      void (async () => {
+        if (disabled || loading || openState.value) return;
+        refreshViewportAttach();
+        // 视口模式先加载定位，再展开，避免浮层仍 visibility:hidden 时 aria-expanded 已是 true。
+        if (useViewportPanel()) await ensurePickerPortalUtils();
+        if (disabled || loading || openState.value) return;
+        const path = selected.read();
+        pathInPanel.value = [...path];
+        openState.value = true;
+      })();
+    });
   };
 
   /**

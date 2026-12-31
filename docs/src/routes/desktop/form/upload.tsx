@@ -215,7 +215,17 @@ const upload = uiViewUploadPlugin({
   localDir: "./runtime/uploads", // 必填；缺则挂载失败
   basePath: "/ui-view-upload",   // 默认；勿写死 /upload
   virusScan: { enable: true },   // 可选；透传 Handler
-  // image: { dual: true },
+  image: {
+    compression: [
+      { format: "avif", quality: 80 },
+      { format: "webp", quality: 75 },
+    ],
+    crops: [
+      { width: 100, height: 100, fit: "cover" },
+      { width: 500, height: 500, fit: "cover" },
+    ],
+  },
+  // 没配 compression 时仍可：image: { dual: true },
   // authenticate: async (req) => { … },
 });
 
@@ -345,6 +355,28 @@ export default function FormUpload() {
           wrapLongLines
           maxHeight={DOCS_DEMO_CODE_MAX_HEIGHT}
         />
+        <Paragraph class="text-sm text-slate-600 dark:text-slate-400">
+          对象键的主名是上传时的 hash 文件名，不含扩展名，目录保留。
+          <code class="text-xs">compression</code> 每种格式写成{" "}
+          <code class="text-xs">{"{目录}{主名}.{扩展名}"}</code>
+          ，<code class="text-xs">jpeg</code> 的扩展名是{" "}
+          <code class="text-xs">.jpg</code>。<code class="text-xs">crops</code>
+          {" "}
+          把宽高接在主名后面：
+          <code class="text-xs">{"{目录}{主名}_{宽}_{高}.{扩展名}"}</code>
+          。<code class="text-xs">fit</code>{" "}
+          不进文件名，相同宽高只留第一项。返回的{" "}
+          <code class="text-xs">url</code>{" "}
+          仍是一个字符串，指向第一种格式的整图；最小尺寸图在{" "}
+          <code class="text-xs">thumbUrl</code>；全部地址在{" "}
+          <code class="text-xs">data.images</code>。列表打开{" "}
+          <code class="text-xs">preview</code>{" "}
+          后用 Image 显示这张最小图，主格式打不开再试下一种格式。没配{" "}
+          <code class="text-xs">compression</code> 时，
+          <code class="text-xs">image.dual</code> 仍是{" "}
+          <code class="text-xs">{"{主名}.avif"}</code> 和{" "}
+          <code class="text-xs">{"{主名}.thumb.avif"}</code>。
+        </Paragraph>
         <Paragraph class="text-sm text-slate-600 dark:text-slate-400">
           <strong>走上传的组件</strong>（路由须对齐插件{" "}
           <code class="text-xs">basePath</code>，默认{" "}

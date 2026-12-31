@@ -33,14 +33,21 @@ import {
 } from "../../shared/safe-signal.ts";
 import { twMerge } from "tailwind-merge";
 import { Button } from "../../shared/basic/Button.tsx";
-import {
-  type AutoPopPlacement,
-  computeArrowAnchorStyle,
-  computeAutoPopFixedStyle,
-  type FullPopStylePlacement,
-  popArrowSide,
-  type PopSize,
+import type {
+  AutoPopPlacement,
+  FullPopStylePlacement,
+  PopSize,
 } from "./popFixedStyle.ts";
+import {
+  computeArrowAnchorStyle,
+  popArrowSide,
+} from "../../shared/feedback/pop-arrow-style.ts";
+import {
+  ensurePopFixedStyle,
+  loadedPopFixed,
+  popFixedRevision,
+  popFixedStyle,
+} from "../../shared/feedback/pop-fixed-load.ts";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
 import { IconHelpCircle } from "../../shared/basic/icons/HelpCircle.tsx";
 import { localizedDefaults } from "../../locale.ts";
@@ -224,13 +231,24 @@ function buildPopconfirmTree(
         <Portal mount={globalThis.document.body}>
           <div
             class="fixed z-1080 overflow-visible pointer-events-auto"
-            style={() =>
-              getPortalStyle()}
+            style={() => {
+              const style = getPortalStyle();
+              // 坐标还没写上时先藏住。定位模块到达后只改 style，不重建 Portal，
+              // 避免已挂到 body 的节点被卸下，物理测试读到脱离文档的面板。
+              if (
+                style.top == null && style.bottom == null &&
+                style.left == null && style.right == null
+              ) {
+                return { ...style, visibility: "hidden" };
+              }
+              return style;
+            }}
           >
             <span
               ref={setFloatingRef}
               data-dreamer-popconfirm-panel=""
-              data-dreamer-placement={() => getResolvedPlacement()}
+              data-dreamer-placement={() =>
+                getResolvedPlacement()}
               class={twMerge(
                 "relative z-0 block min-w-[200px] max-w-[min(24rem,calc(100vw-1rem))] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-lg text-slate-900 dark:text-slate-100 p-3 box-border",
                 overlayClass,
@@ -360,10 +378,15 @@ export function Popconfirm(props: PopconfirmProps): JSXRenderable {
    * 与 Popover 一致：仅打开时 rAF 循环 + resize/VisualViewport 补一帧，避免全页/容器内滚动时浮层脱节。
    */
   createEffect(() => {
+    void popFixedRevision.value;
     if (!isOpen() || typeof globalThis.window === "undefined") {
       portalFixedStyle.value = {};
       popupSize.value = { width: 0, height: 0 };
       arrowStyle.value = {};
+      return;
+    }
+    if (!popFixedStyle) {
+      void ensurePopFixedStyle();
       return;
     }
     void (props.placement);
@@ -381,7 +404,7 @@ export function Popconfirm(props: PopconfirmProps): JSXRenderable {
           }
         }
       }
-      const computed = computeAutoPopFixedStyle(
+      const computed = loadedPopFixed().computeAutoPopFixedStyle(
         tr,
         preferred,
         popupSize.value,
@@ -506,8 +529,10 @@ export function Popconfirm(props: PopconfirmProps): JSXRenderable {
    */
   return (
     <div class="contents">
-      {() =>
-        buildPopconfirmTree(
+      {() => {
+        if (isOpen() && !popFixedStyle) void ensurePopFixedStyle();
+        // 不在这里读 popFixedRevision：模块到达后重建整棵 Portal 会把已挂到 body 的面板卸下。
+        return buildPopconfirmTree(
           props,
           isOpen(),
           () => portalFixedStyle.value,
@@ -520,7 +545,8 @@ export function Popconfirm(props: PopconfirmProps): JSXRenderable {
           isBusy,
           setTriggerRef,
           setFloatingRef,
-        )}
+        );
+      }}
     </div>
   );
 }

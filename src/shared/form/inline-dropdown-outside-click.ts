@@ -9,10 +9,18 @@ import { isDomElement } from "../dom-guards.ts";
 import { createEffect, createRenderEffect, onCleanup } from "@dreamer/view";
 import {
   PICKER_OVERLAY_ATTR,
-  type PickerOverlayDisposeSlot,
-  registerPickerFixedOverlayPositionAndOutsideClick,
   resolvePickerViewportAttach,
-} from "./picker-portal-utils.ts";
+} from "./picker-portal-attach.ts";
+import {
+  ensurePickerPortalUtils,
+  loadedPickerPortal,
+  pickerPortalUtils,
+} from "./picker-portal-load.ts";
+
+/** 与浮层定位模块里的槽位同形；收起时不静态引用那个模块。 */
+type PickerOverlayDisposeSlot = {
+  dispose: ((opts?: { discard?: boolean }) => void) | null;
+};
 
 /** 浮层根节点：关闭时 `hidden` + `aria-hidden`，避免依赖 Show 卸载导致委托句柄丢失。 */
 export const inlineDropdownPanelHiddenClass = "hidden";
@@ -284,22 +292,41 @@ export function bindFixedDropdownPanelWhenOpen(
       if (cancelled || !isOpen() || getPanel() !== el) return;
       const tw = triggerRef.current?.getBoundingClientRect().width ?? 0;
       const minW = Math.max(panelMinWidth ?? 0, tw);
-      if (minW > 0) {
-        /** 锁成触发器宽度，避免 fixed + 百分宽度把下拉铺满视口 */
-        const w = `${Math.round(minW)}px`;
-        el.style.minWidth = w;
-        el.style.width = w;
-        el.style.maxWidth = w;
-        el.style.right = "auto";
+      const pin = (): void => {
+        if (cancelled || !isOpen() || getPanel() !== el) {
+          el.style.removeProperty("visibility");
+          return;
+        }
+        if (minW > 0) {
+          /** 锁成触发器宽度，避免 fixed + 百分宽度把下拉铺满视口 */
+          const w = `${Math.round(minW)}px`;
+          el.style.minWidth = w;
+          el.style.width = w;
+          el.style.maxWidth = w;
+          el.style.right = "auto";
+        }
+        loadedPickerPortal().registerPickerFixedOverlayPositionAndOutsideClick(
+          el,
+          triggerRef,
+          close,
+          outsideSlot,
+          scrollSlot,
+          { panelMinWidth: minW || undefined, marginBelow: 4 },
+        );
+        el.style.removeProperty("visibility");
+      };
+      if (pickerPortalUtils) {
+        pin();
+        return;
       }
-      registerPickerFixedOverlayPositionAndOutsideClick(
-        el,
-        triggerRef,
-        close,
-        outsideSlot,
-        scrollSlot,
-        { panelMinWidth: minW || undefined, marginBelow: 4 },
-      );
+      /**
+       * 几何模块还没到。先藏住 listbox，避免展开后、定位前闪在错误坐标。
+       * 锚定模式不会进这里。
+       */
+      el.style.visibility = "hidden";
+      void ensurePickerPortalUtils().then(() => {
+        pin();
+      });
     };
     /** 同步当前 getPanel()；节点尚未挂上时不要拆除已钉住的旧层。 */
     const sync = (): void => {

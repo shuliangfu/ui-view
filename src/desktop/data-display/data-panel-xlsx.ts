@@ -1,9 +1,15 @@
 import { uiViewText } from "../../locale.ts";
+import { xmlEscape, xmlUnescape } from "./data-panel-text.ts";
 /**
  * 零依赖 xlsx（OOXML）读写：写出真正的 .xlsx 工作簿（ZIP「存储」模式，无压缩），
  * 首行表头加粗白字蓝底并冻结，数字单元格为数值类型，文本使用 inlineStr。
  * 导入支持存储／deflate 压缩的 OOXML，解析首个工作表；浏览器 / Deno / Node 通用（不依赖 DOM）。
  */
+export {
+  neutralizeFormula,
+  xmlEscape,
+  xmlUnescape,
+} from "./data-panel-text.ts";
 
 /** xlsx 单元格：字符串、数字或空 */
 export type XlsxCell = string | number | null | undefined;
@@ -41,17 +47,6 @@ export function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** 转义 XML 文本，并去掉 XML 1.0 不允许的控制字符 */
-export function xmlEscape(s: string): string {
-  return s
-    // deno-lint-ignore no-control-regex
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
 /** 列序号（0 起）→ A / B … AA */
 export function xlsxColumnName(index: number): string {
   let n = index + 1;
@@ -62,11 +57,6 @@ export function xlsxColumnName(index: number): string {
     n = Math.floor((n - 1) / 26);
   }
   return s;
-}
-
-/** 文本以公式字符开头时前置 `'`，避免表格软件当作公式执行 */
-export function neutralizeFormula(s: string): string {
-  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
 }
 
 function strWidth(s: string): number {
@@ -258,16 +248,6 @@ export function colLettersToIndex(letters: string): number {
     n = n * 26 + (ch.charCodeAt(0) - 64);
   }
   return n - 1;
-}
-
-/** 还原 `xmlEscape` */
-export function xmlUnescape(s: string): string {
-  return s
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&apos;", "'")
-    .replaceAll("&amp;", "&");
 }
 
 /** 解析 ZIP（method 0 存储／8 deflate）；返回 name → bytes */

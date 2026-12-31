@@ -81,16 +81,11 @@ import {
   writePageSizeCookie,
 } from "../../shared/navigation/page-size-cookie.ts";
 import { replaceHistoryUrl } from "../../shared/navigation/history-url.ts";
-import { checkboxInputSurface } from "../form/Checkbox.tsx";
+import { checkboxInputSurface } from "../../shared/form/checkbox-surface.ts";
 import { FormItem } from "../form/FormItem.tsx";
 import { Input } from "../form/Input.tsx";
 import { Select } from "../form/Select.tsx";
-import { MultiSelect } from "../form/MultiSelect.tsx";
-import { InputNumber } from "../form/InputNumber.tsx";
-import { DatePicker } from "../form/DatePicker.tsx";
-import { DateTimePicker } from "../form/DateTimePicker.tsx";
 import { Switch } from "../form/Switch.tsx";
-import { Textarea } from "../form/Textarea.tsx";
 import { Modal } from "../feedback/Modal.tsx";
 import { Popconfirm } from "../feedback/Popconfirm.tsx";
 import { Tooltip } from "../feedback/Tooltip.tsx";
@@ -99,10 +94,16 @@ import {
   formatMessage,
   resolveDataPanelMessages,
 } from "./data-panel-messages.ts";
-import { parseXlsx } from "./data-panel-xlsx.ts";
+import {
+  ensureFields,
+  fieldsReady,
+  lazyKinds,
+  PANEL_LAZY_KINDS,
+  useLoadedFields,
+} from "./data-panel-field-load.ts";
 import {
   applyDateFormats,
-  buildExportFile,
+  buildTextExportFile,
   colProp,
   columnAlignFlexJustify,
   columnAlignTextClass,
@@ -976,6 +977,13 @@ export function DataPanel(props: PanelProps): JSXRenderable {
         return typeof v === "string" && v.trim() !== "";
       }),
   );
+  const searchLazy = lazyKinds(
+    searchDefs.map((s) => s.type ?? "text"),
+    PANEL_LAZY_KINDS,
+  );
+  if (searchOpen.value && searchLazy.length && !fieldsReady(searchLazy)) {
+    void ensureFields(searchLazy);
+  }
   const searchErrors = createSignal<Record<string, string>>({});
   const sfields: Record<string, ReturnType<typeof createSignal<string>>> = {};
   for (const sdef of searchDefs) {
@@ -1363,7 +1371,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
   const mfields: Record<string, ReturnType<typeof createSignal<string[]>>> = {};
   for (const f of formDefs) mfields[fieldProp(f)] = createSignal<string[]>([]);
 
-  function openForm(row?: Row): void {
+  async function openForm(row?: Row): Promise<void> {
     formId.value = row ? idOf(row) : "";
     formRow.value = row ?? null;
     for (const f of formDefs) {
@@ -1387,6 +1395,11 @@ export function DataPanel(props: PanelProps): JSXRenderable {
     }
     formErrors.value = {};
     formTop.value = "";
+    const kinds = lazyKinds(
+      formDefs.map((f) => f.type ?? "text"),
+      PANEL_LAZY_KINDS,
+    );
+    if (kinds.length) await ensureFields(kinds);
     formOpen.value = true;
   }
 
@@ -1600,7 +1613,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
         return;
       }
       const all = await fetchAll();
-      downloadFile(buildExportFile({
+      const exported = {
         format: fmt,
         title: props.title,
         basename: props.exportName ?? props.title,
@@ -1610,7 +1623,12 @@ export function DataPanel(props: PanelProps): JSXRenderable {
         totals: cols.some((c) => c.total)
           ? sumColumnTotals(all.rows, cols)
           : undefined,
-      }));
+      };
+      downloadFile(
+        fmt === "xlsx"
+          ? (await import("./data-panel-export.ts")).buildExportFile(exported)
+          : buildTextExportFile(exported),
+      );
     } catch (e) {
       message.error((e as Error)?.message || m.exportFailed);
     }
@@ -1685,6 +1703,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
       try {
         let parsed: Record<string, string>[];
         if (fmt === "xlsx") {
+          const { parseXlsx } = await import("./data-panel-xlsx.ts");
           parsed = await parseXlsx(new Uint8Array(await file.arrayBuffer()));
         } else if (fmt === "json") {
           parsed = parseJsonRows(await file.text());
@@ -2437,7 +2456,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
     const ctx = searchFieldCtx();
     return searchDefs.filter((s) => isSearchFieldVisible(s, ctx));
   }
-  function openSearch(): void {
+  async function openSearch(): Promise<void> {
     if (searchMode === "expand" && searchOpen.value) {
       searchOpen.value = false;
       return;
@@ -2448,6 +2467,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
       smfields[fieldProp(sdef)].value = v.split(",").filter(Boolean);
     }
     searchErrors.value = {};
+    if (searchLazy.length) await ensureFields(searchLazy);
     searchOpen.value = true;
   }
   function applySearch(): void {
@@ -2500,6 +2520,11 @@ export function DataPanel(props: PanelProps): JSXRenderable {
   const setFormGridRef = bindContainerWidth(formGridWidth);
 
   const searchBody = () => {
+    const loaded = useLoadedFields();
+    const MultiSelect = loaded.MultiSelect;
+    const InputNumber = loaded.InputNumber;
+    const DatePicker = loaded.DatePicker;
+    const DateTimePicker = loaded.DateTimePicker;
     const bodyRender = props.search?.render;
     if (bodyRender) {
       const ctx: SearchRenderCtx = {
@@ -2570,62 +2595,71 @@ export function DataPanel(props: PanelProps): JSXRenderable {
               </div>
             );
           } else if (type === "multiselect") {
-            control = (
-              <div class="w-full" data-testid={`dp-f-${prop}`}>
-                <MultiSelect
-                  size="sm"
-                  value={smfields[prop]}
-                  disabled={disabled}
-                  options={opts.map((o) => ({
-                    value: o.value,
-                    label: o.label,
-                  }))}
-                  onChange={(e: Event) => {
-                    const v = (e.target as unknown as { value: unknown }).value;
-                    if (Array.isArray(v)) {
-                      sig.value = v.join(",");
-                    }
-                  }}
-                />
-              </div>
-            );
+            control = MultiSelect
+              ? (
+                <div class="w-full" data-testid={`dp-f-${prop}`}>
+                  <MultiSelect
+                    size="sm"
+                    value={smfields[prop]}
+                    disabled={disabled}
+                    options={opts.map((o) => ({
+                      value: o.value,
+                      label: o.label,
+                    }))}
+                    onChange={(e: Event) => {
+                      const v =
+                        (e.target as unknown as { value: unknown }).value;
+                      if (Array.isArray(v)) {
+                        sig.value = v.join(",");
+                      }
+                    }}
+                  />
+                </div>
+              )
+              : null;
           } else if (type === "number") {
-            control = (
-              <div class="w-full" data-testid={`dp-f-${prop}`}>
-                <InputNumber
-                  name={prop}
-                  size="sm"
-                  value={sig}
-                  disabled={disabled}
-                  placeholder={sdef.placeholder}
-                />
-              </div>
-            );
+            control = InputNumber
+              ? (
+                <div class="w-full" data-testid={`dp-f-${prop}`}>
+                  <InputNumber
+                    name={prop}
+                    size="sm"
+                    value={sig}
+                    disabled={disabled}
+                    placeholder={sdef.placeholder}
+                  />
+                </div>
+              )
+              : null;
           } else if (type === "date") {
-            control = (
-              <div class="w-full" data-testid={`dp-f-${prop}`}>
-                <DatePicker
-                  size="sm"
-                  value={sig}
-                  disabled={disabled}
-                  placeholder={sdef.placeholder}
-                  panelAttach="viewport"
-                />
-              </div>
-            );
+            control = DatePicker
+              ? (
+                <div class="w-full" data-testid={`dp-f-${prop}`}>
+                  <DatePicker
+                    size="sm"
+                    value={sig}
+                    disabled={disabled}
+                    placeholder={sdef.placeholder}
+                    panelAttach="viewport"
+                  />
+                </div>
+              )
+              : null;
           } else if (type === "datetime") {
-            control = (
-              <div class="w-full" data-testid={`dp-f-${prop}`}>
-                <DateTimePicker
-                  size="sm"
-                  value={sig}
-                  format="YYYY-MM-DD HH:mm"
-                  disabled={disabled}
-                  placeholder={sdef.placeholder}
-                  panelAttach="viewport"
-                />
-              </div>
-            );
+            control = DateTimePicker
+              ? (
+                <div class="w-full" data-testid={`dp-f-${prop}`}>
+                  <DateTimePicker
+                    size="sm"
+                    value={sig}
+                    format="YYYY-MM-DD HH:mm"
+                    disabled={disabled}
+                    placeholder={sdef.placeholder}
+                    panelAttach="viewport"
+                  />
+                </div>
+              )
+              : null;
           } else {
             control = (
               <div class="w-full" data-testid={`dp-f-${prop}`}>
@@ -2735,6 +2769,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
   const searchExpandBar = () => {
     if (searchMode !== "expand" || searchDefs.length === 0) return null;
     if (!searchOpen.value) return null;
+    if (searchLazy.length && !fieldsReady(searchLazy)) return null;
     return (
       <div
         class="border-b border-slate-200 px-4 py-3 dark:border-slate-700"
@@ -3000,10 +3035,17 @@ export function DataPanel(props: PanelProps): JSXRenderable {
           class={CELL_EDIT_CLS}
           title={m.doubleClickToEdit}
           data-testid={`dp-edit-${c.prop}-${idOf(row)}`}
-          onDblClick={() => (editing.value = {
-            id: idOf(row),
-            prop: colProp(c),
-          })}
+          onDblClick={() => {
+            const kind = String(c.inline ?? "");
+            const next = { id: idOf(row), prop: colProp(c) };
+            if (PANEL_LAZY_KINDS.has(kind)) {
+              void ensureFields([kind]).then(() => {
+                editing.value = next;
+              });
+              return;
+            }
+            editing.value = next;
+          }}
         >
           {plainCell(c, row, raw)}
         </span>
@@ -3221,9 +3263,15 @@ export function DataPanel(props: PanelProps): JSXRenderable {
         }
       } catch { /* 部分 input 类型不支持 select() */ }
     };
+    const loaded = useLoadedFields();
+    const Textarea = loaded.Textarea;
+    const MultiSelect = loaded.MultiSelect;
+    const InputNumber = loaded.InputNumber;
+    const DatePicker = loaded.DatePicker;
+    const DateTimePicker = loaded.DateTimePicker;
     let control: unknown;
     if (kind === "textarea") {
-      control = <Textarea rows={3} value={sv} />;
+      control = Textarea ? <Textarea rows={3} value={sv} /> : null;
     } else if (kind === "select") {
       control = (
         <Select
@@ -3237,46 +3285,56 @@ export function DataPanel(props: PanelProps): JSXRenderable {
         />
       );
     } else if (kind === "multiselect") {
-      control = (
-        <MultiSelect
-          size="sm"
-          value={mv}
-          options={(c.options ?? []).map((o) => ({
-            value: o.value,
-            label: o.label,
-          }))}
-          panelAttach="viewport"
-          onChange={(e: Event) => {
-            const v = (e.target as unknown as { value: unknown }).value;
-            if (Array.isArray(v)) mv.value = v.map(String);
-          }}
-        />
-      );
+      control = MultiSelect
+        ? (
+          <MultiSelect
+            size="sm"
+            value={mv}
+            options={(c.options ?? []).map((o) => ({
+              value: o.value,
+              label: o.label,
+            }))}
+            panelAttach="viewport"
+            onChange={(e: Event) => {
+              const v = (e.target as unknown as { value: unknown }).value;
+              if (Array.isArray(v)) mv.value = v.map(String);
+            }}
+          />
+        )
+        : null;
     } else if (kind === "number") {
-      control = <InputNumber size="sm" value={sv} />;
+      control = InputNumber ? <InputNumber size="sm" value={sv} /> : null;
     } else if (kind === "date") {
-      control = (
-        <DatePicker
-          size="sm"
-          value={sv}
-          panelAttach="viewport"
-          onChange={(e: Event) => {
-            sv.value = String((e.target as unknown as { value: string }).value);
-          }}
-        />
-      );
+      control = DatePicker
+        ? (
+          <DatePicker
+            size="sm"
+            value={sv}
+            panelAttach="viewport"
+            onChange={(e: Event) => {
+              sv.value = String(
+                (e.target as unknown as { value: string }).value,
+              );
+            }}
+          />
+        )
+        : null;
     } else if (kind === "datetime") {
-      control = (
-        <DateTimePicker
-          size="sm"
-          value={sv}
-          format="YYYY-MM-DD HH:mm"
-          panelAttach="viewport"
-          onChange={(e: Event) => {
-            sv.value = String((e.target as unknown as { value: string }).value);
-          }}
-        />
-      );
+      control = DateTimePicker
+        ? (
+          <DateTimePicker
+            size="sm"
+            value={sv}
+            format="YYYY-MM-DD HH:mm"
+            panelAttach="viewport"
+            onChange={(e: Event) => {
+              sv.value = String(
+                (e.target as unknown as { value: string }).value,
+              );
+            }}
+          />
+        )
+        : null;
     } else {
       control = <Input size="sm" value={sv} />;
     }
@@ -4159,6 +4217,12 @@ export function DataPanel(props: PanelProps): JSXRenderable {
 
   // ---- 表单 Modal 内容
   const formBody = () => {
+    const loaded = useLoadedFields();
+    const Textarea = loaded.Textarea;
+    const MultiSelect = loaded.MultiSelect;
+    const InputNumber = loaded.InputNumber;
+    const DatePicker = loaded.DatePicker;
+    const DateTimePicker = loaded.DateTimePicker;
     const id = formId.value;
     const errs = formErrors.value;
     const mode: "create" | "edit" = id ? "edit" : "create";
@@ -4254,21 +4318,23 @@ export function DataPanel(props: PanelProps): JSXRenderable {
                 </div>
               );
             } else if (type === "textarea") {
-              control = (
-                <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>
-                  <Textarea
-                    rows={f.rows ?? 4}
-                    value={sig}
-                    disabled={disabled}
-                    maxLength={f.maxlength}
-                    placeholder={f.placeholder}
-                    onInput={(
-                      e: Event,
-                    ) => (sig.value =
-                      (e.target as unknown as { value: string }).value)}
-                  />
-                </div>
-              );
+              control = Textarea
+                ? (
+                  <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>
+                    <Textarea
+                      rows={f.rows ?? 4}
+                      value={sig}
+                      disabled={disabled}
+                      maxLength={f.maxlength}
+                      placeholder={f.placeholder}
+                      onInput={(
+                        e: Event,
+                      ) => (sig.value =
+                        (e.target as unknown as { value: string }).value)}
+                    />
+                  </div>
+                )
+                : null;
             } else if (type === "select") {
               control = (
                 <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>
@@ -4290,26 +4356,28 @@ export function DataPanel(props: PanelProps): JSXRenderable {
                 </div>
               );
             } else if (type === "multiselect") {
-              control = (
-                <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>
-                  <MultiSelect
-                    size="sm"
-                    value={mfields[fieldProp(f)]}
-                    disabled={disabled}
-                    options={opts.map((o) => ({
-                      value: o.value,
-                      label: o.label,
-                    }))}
-                    onChange={(e: Event) => {
-                      const v =
-                        (e.target as unknown as { value: unknown }).value;
-                      if (Array.isArray(v)) {
-                        sig.value = v.join(",");
-                      }
-                    }}
-                  />
-                </div>
-              );
+              control = MultiSelect
+                ? (
+                  <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>
+                    <MultiSelect
+                      size="sm"
+                      value={mfields[fieldProp(f)]}
+                      disabled={disabled}
+                      options={opts.map((o) => ({
+                        value: o.value,
+                        label: o.label,
+                      }))}
+                      onChange={(e: Event) => {
+                        const v =
+                          (e.target as unknown as { value: unknown }).value;
+                        if (Array.isArray(v)) {
+                          sig.value = v.join(",");
+                        }
+                      }}
+                    />
+                  </div>
+                )
+                : null;
             } else if (type === "switch") {
               const on = f.onOff ? f.onOff[0] : "true";
               const off = f.onOff ? f.onOff[1] : "false";
@@ -4328,41 +4396,47 @@ export function DataPanel(props: PanelProps): JSXRenderable {
                 </span>
               );
             } else if (type === "number") {
-              control = (
-                <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>
-                  <InputNumber
-                    size="sm"
-                    value={sig}
-                    disabled={disabled}
-                    placeholder={f.placeholder}
-                  />
-                </div>
-              );
+              control = InputNumber
+                ? (
+                  <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>
+                    <InputNumber
+                      size="sm"
+                      value={sig}
+                      disabled={disabled}
+                      placeholder={f.placeholder}
+                    />
+                  </div>
+                )
+                : null;
             } else if (type === "date") {
-              control = (
-                <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>
-                  <DatePicker
-                    size="sm"
-                    value={sig}
-                    disabled={disabled}
-                    placeholder={f.placeholder}
-                    panelAttach="viewport"
-                  />
-                </div>
-              );
+              control = DatePicker
+                ? (
+                  <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>
+                    <DatePicker
+                      size="sm"
+                      value={sig}
+                      disabled={disabled}
+                      placeholder={f.placeholder}
+                      panelAttach="viewport"
+                    />
+                  </div>
+                )
+                : null;
             } else if (type === "datetime") {
-              control = (
-                <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>
-                  <DateTimePicker
-                    size="sm"
-                    value={sig}
-                    format="YYYY-MM-DD HH:mm"
-                    disabled={disabled}
-                    placeholder={f.placeholder}
-                    panelAttach="viewport"
-                  />
-                </div>
-              );
+              control = DateTimePicker
+                ? (
+                  <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>
+                    <DateTimePicker
+                      size="sm"
+                      value={sig}
+                      format="YYYY-MM-DD HH:mm"
+                      disabled={disabled}
+                      placeholder={f.placeholder}
+                      panelAttach="viewport"
+                    />
+                  </div>
+                )
+                : null;
             } else {
               control = (
                 <div class="w-full" data-testid={`dp-fld-${fieldProp(f)}`}>

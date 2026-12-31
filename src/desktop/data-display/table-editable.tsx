@@ -5,9 +5,7 @@
 
 import type { Signal } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
-import { DatePicker } from "../form/DatePicker.tsx";
-import { InputNumber } from "../form/InputNumber.tsx";
-import { TimePicker } from "../form/TimePicker.tsx";
+import { tableEditors } from "./table-editor-load.ts";
 import { isHtmlElementOf } from "../../shared/dom-guards.ts";
 import type { SizeVariant } from "../../shared/types.ts";
 import type {
@@ -498,6 +496,8 @@ export function renderEditableCell<T = unknown>(
       const stepForInputNumber = ed.step === "any" || ed.step == null
         ? 1
         : ed.step;
+      const InputNumber = tableEditors.InputNumber;
+      if (!InputNumber) return null;
       return (
         <div
           class="min-h-0 w-full max-w-full overflow-hidden"
@@ -559,6 +559,8 @@ export function renderEditableCell<T = unknown>(
       );
     case "date": {
       const dateStr = raw == null ? "" : String(raw);
+      const DatePicker = tableEditors.DatePicker;
+      if (!DatePicker) return null;
       // 表格 table-wrapper 使用 overflow-x-auto，会裁切 absolute 浮层；须 panelAttach=viewport（视口 fixed）
       return (
         <div
@@ -582,6 +584,8 @@ export function renderEditableCell<T = unknown>(
     }
     case "time": {
       const timeStr = raw == null ? "" : String(raw);
+      const TimePicker = tableEditors.TimePicker;
+      if (!TimePicker) return null;
       // 与 date 列相同：避免浮层被 table-wrapper 裁切
       return (
         <div

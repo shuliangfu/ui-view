@@ -41,8 +41,7 @@ import { commitMaybeSignal, type MaybeSignal } from "./maybe-signal.ts";
 import {
   DEFAULT_UI_VIEW_UPLOAD_OBJECT_PATH,
   resolveUiViewUploadAction,
-  uploadFileViaUiViewBase,
-} from "./upload-http.ts";
+} from "./upload-base-path.ts";
 import { isDomElement, isHtmlElementOf } from "../dom-guards.ts";
 import { autoFocusAttr, bindAutoFocusRef } from "./auto-focus.ts";
 import { localizedDefaults } from "../../locale.ts";
@@ -700,6 +699,7 @@ export function MarkdownEditor(props: MarkdownEditorProps): JSXRenderable {
       `paste-${Date.now()}.png`,
       { type: fileOrBlob.type || "image/png" },
     );
+    const { uploadFileViaUiViewBase } = await import("./upload-http.ts");
     return await uploadFileViaUiViewBase(action, file, {
       path: DEFAULT_UI_VIEW_UPLOAD_OBJECT_PATH,
       withCredentials: true,

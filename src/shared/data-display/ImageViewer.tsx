@@ -1003,36 +1003,48 @@ export function ImageViewer(props: ImageViewerProps): JSXRenderable {
   };
 
   /**
-   * 根据当前索引更新缩略按钮样式；用 `queueMicrotask` 排在 **函数子响应式插入** 挂载按钮之后执行，避免首帧选不到节点。
+   * 根据当前索引更新缩略按钮样式。
+   * 外层挂载点会先于 `{() => …}` 里的按钮出现；那时选不到按钮不能算成功，否则当前张会一直停在 0.6。
    */
   createEffect(() => {
     if (!isOpen()) return;
     const list = imageList();
     if (list.length <= 1) return;
     const idx = getDisplayIndex();
-    /**
-     * 优先同步写 class，与主图 effect 同一轮调度内尽量对齐；挂载未就绪时再微任务补一次。
-     */
+    let cancelled = false;
     const applyThumbHighlight = (): boolean => {
+      if (cancelled) return true;
       const mount = thumbnailStripMountRef.current;
-      if (mount == null) return false;
-      mount.querySelectorAll<HTMLButtonElement>("button[data-idx]").forEach(
-        (btn) => {
-          const i = Number(btn.dataset.idx);
-          if (!Number.isFinite(i)) return;
-          btn.className = twMerge(
-            "shrink-0 w-12 h-12 rounded overflow-hidden border-2 pointer-events-auto transition-[opacity,border-color] duration-200 ease-out",
-            i === idx
-              ? "border-teal-400 dark:border-teal-400 opacity-100"
-              : "border-transparent opacity-60 hover:opacity-90",
-          );
-        },
+      if (mount == null || !mount.isConnected) return false;
+      const buttons = mount.querySelectorAll<HTMLButtonElement>(
+        "button[data-idx]",
       );
+      if (buttons.length === 0) return false;
+      buttons.forEach((btn) => {
+        const i = Number(btn.dataset.idx);
+        if (!Number.isFinite(i)) return;
+        btn.className = twMerge(
+          "shrink-0 w-12 h-12 rounded overflow-hidden border-2 pointer-events-auto transition-[opacity,border-color] duration-200 ease-out",
+          i === idx
+            ? "border-teal-400 dark:border-teal-400 opacity-100"
+            : "border-transparent opacity-60 hover:opacity-90",
+        );
+      });
       return true;
     };
     if (!applyThumbHighlight()) {
-      globalThis.queueMicrotask(applyThumbHighlight);
+      globalThis.queueMicrotask(() => {
+        if (cancelled || applyThumbHighlight()) return;
+        const raf = globalThis.requestAnimationFrame;
+        if (typeof raf !== "function") return;
+        raf(() => {
+          applyThumbHighlight();
+        });
+      });
     }
+    onCleanup(() => {
+      cancelled = true;
+    });
   });
 
   /**

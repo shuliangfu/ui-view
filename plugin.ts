@@ -12,7 +12,7 @@
  * - `@source` 路径相对于生成文件所在目录书写，避免把本机绝对路径写入仓库。
  * - **写入时机**：`--dev`（`RUNTIME_ENV=dev`）与 `--build`（`RUNTIME_ENV=build`）在 `onInit` 中生成并写入该清单，供 Tailwind 扫描 / 打包；`--start`（`RUNTIME_ENV=start`）为生产启动，**不写回源码树**，只消费构建阶段已编译进产物目录的 CSS。
  * - 插件入口：**{@link uiViewTailwindPlugin}**（返回 `Plugin`，含 `onInit`）。
- * - 上传插件：**{@link uiViewUploadPlugin}**（**必填** `localDir`；默认前缀 `/ui-view-upload`；可选 `virusScan`／`image.dual`／`afterComplete`／file；见 `upload.ts`）。
+ * - 上传插件：**{@link uiViewUploadPlugin}**（**必填** `localDir`；默认前缀 `/ui-view-upload`；可选 `virusScan`／`image.compression`／`image.crops`／`image.dual`／`afterComplete`／file；见 `upload.ts`）。
  *
  * ### 使用顺序
  * 先注册本插件，再注册 Tailwind 官方/封装插件；并在样式入口 `@import` 生成的 `@source` 文件。
@@ -339,7 +339,8 @@ async function gatherResolvedContentPaths(
 }
 
 /**
- * 解析源码里的相对路径 import／export（含多行 `from` 与副作用 import）。
+ * 解析源码里的相对路径 import／export（含多行 `from`、副作用 import、动态 `import()`）。
+ * 动态导入的控件不进首屏脚本，但 Tailwind 仍要扫到它们的 class。
  *
  * @param source - 文件文本
  * @returns 形如 `../form/DatePicker.tsx` 的说明符
@@ -349,6 +350,10 @@ function collectRelativeImportSpecifiers(source: string): string[] {
   const re = /(?:from\s+|import\s+|export\s+)["'](\.[^"']+)["']/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(source)) !== null) {
+    out.push(m[1]);
+  }
+  const dynamicRe = /\bimport\(\s*["'](\.[^"']+)["']\s*\)/g;
+  while ((m = dynamicRe.exec(source)) !== null) {
     out.push(m[1]);
   }
   return out;
@@ -409,8 +414,8 @@ function packageRelCandidates(fromRel: string, spec: string): string[] {
 
 /**
  * 从已收录的 ui-view 源文件出发，递归补上它们的相对导入。
- * DataPanel／DataView 会内部引用 DatePicker、Calendar 等，业务代码只 import 面板时，
- * 若不跟随这些文件，Tailwind 会漏掉 `grid-cols-7` 等日历样式。
+ * DataPanel／DataView、Table、富文本会用动态 `import()` 引用 DatePicker、Calendar、Modal 等。
+ * 业务代码只 import 面板时，若不跟随这些文件（含动态 import），Tailwind 会漏掉 `grid-cols-7` 等样式。
  *
  * 本地源码树走磁盘相对路径；纯 JSR 场景下文件落在哈希缓存里，必须用
  * {@link packageRelCandidates} + {@link tryResolveUiViewRelViaDenoInfo} 解析。
@@ -1343,7 +1348,7 @@ function normalizeTailwindScanPaths(
  * - Input、Select、DatePicker 等依赖 `input-focus-ring.ts` 中的 `focus:ring-*`、`has-[input:focus]:*`、`pickerTriggerSurface` 等类名字符串，映射中须同时列出该文件（与 button-variants 同理）。
  * - DatePicker / DateTimePicker / TimePicker 依赖 `picker-portal-utils.ts` 中的 `pickerTimeListScrollClass`（含隐藏滚动条、列宽等任意类），须一并扫描，否则按需构建会丢样式。
  * - 上述三个选择器还依赖 `picker-trigger-text.tsx`（占位宽度与触发文案左对齐），须一并扫描。
- * - RichTextEditor 从同文件引用 `getFormPortalBodyHost`，若需该文件内其它类名亦须映射。
+ * - RichTextEditor 只引用 `form-portal-host.ts` 的 `getFormPortalBodyHost`。浮层几何在 `picker-portal-utils.ts`，由点开浮层的 `import()` 带上，扫描须跟随动态导入。
  * - MarkdownEditor 使用 `@dreamer/markdown` 的 `parse` 与桌面 `Tooltip`；须映射 `MarkdownEditor.tsx`、`Tooltip.tsx`、`input-focus-ring.ts`。
  * - 单文件图标（`icons/*.tsx`）、`Calendar.tsx`、`ChartBase.tsx` 等被组件 import 时须写入对应组件的路径列表；`gatherResolvedContentPaths` 会去重。
  * - 纯函数 / store（message、toast、getConfig 等）不含 Tailwind class，无需映射。
@@ -2643,7 +2648,7 @@ export function uiViewTailwindPlugin(
 }
 
 // ---------------------------------------------------------------------------
-// Upload plugin (MultipartUploadHandler + optional dual AVIF) — server only
+// Upload plugin (compression / crops, else optional dual AVIF) — server only
 // ---------------------------------------------------------------------------
 export {
   createUiViewUploadAppConfig,
@@ -2658,9 +2663,14 @@ export type {
   UiViewUploadAfterCompleteResult,
   UiViewUploadAuthContext,
   UiViewUploadCompleteBody,
+  UiViewUploadCompression,
+  UiViewUploadCrop,
+  UiViewUploadImageFit,
+  UiViewUploadImageFormat,
   UiViewUploadImageOptions,
   UiViewUploadPlugin,
   UiViewUploadPluginOptions,
   UiViewUploadStorage,
+  UiViewUploadStoredImages,
   UiViewUploadVirusScanOptions,
 } from "./upload.ts";

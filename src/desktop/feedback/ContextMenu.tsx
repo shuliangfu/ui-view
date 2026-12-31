@@ -15,7 +15,11 @@ import {
   Show,
 } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
-import { type PopSize, resolvePointFixedPosition } from "./popFixedStyle.ts";
+import type { PopSize } from "./popFixedStyle.ts";
+import {
+  ensurePopFixedStyle,
+  loadedPopFixed,
+} from "../../shared/feedback/pop-fixed-load.ts";
 import { localizedDefaults } from "../../locale.ts";
 
 /** 高于文档站 sticky 顶栏／main `z-10`、与 Dropdown 浮层同级 */
@@ -77,7 +81,7 @@ export function ContextMenu(props: ContextMenuProps): JSXRenderable {
       pos.value = { ...clickPoint };
       return;
     }
-    const next = resolvePointFixedPosition(
+    const next = loadedPopFixed().resolvePointFixedPosition(
       clickPoint.x,
       clickPoint.y,
       size,
@@ -94,8 +98,10 @@ export function ContextMenu(props: ContextMenuProps): JSXRenderable {
     e.stopPropagation();
     clickPoint = { x: e.clientX, y: e.clientY };
     menuSize.value = { width: 0, height: 0 };
-    applyPointPosition({ width: 0, height: 0 });
-    open.value = true;
+    void ensurePopFixedStyle().then(() => {
+      applyPointPosition({ width: 0, height: 0 });
+      open.value = true;
+    });
   };
 
   createEffect(() => {
@@ -176,7 +182,7 @@ export function ContextMenu(props: ContextMenuProps): JSXRenderable {
         ) {
           return "bottomLeft";
         }
-        const resolved = resolvePointFixedPosition(
+        const resolved = loadedPopFixed().resolvePointFixedPosition(
           clickPoint.x,
           clickPoint.y,
           s,

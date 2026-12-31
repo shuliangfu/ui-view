@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@dreamer/test";
 import { DOCS_BROWSER_CONFIG } from "../helpers.ts";
-import { attr, open, section, value, visible } from "./driver.ts";
+import { attr, eventually, open, section, value, visible } from "./driver.ts";
 import { confirmTime, pickTime } from "./time-driver.ts";
 
 describe("TimePicker physical", () => {
@@ -85,9 +85,11 @@ describe("TimePicker physical", () => {
       await value(hidden.nth(i), initial[i]);
       await buttons.nth(i).click();
       const panel = page.getByRole("dialog");
-      expect(await panel.locator("[data-picker-time-col]").count()).toBe(
-        i === 0 ? 3 : 1,
-      );
+      const cols = panel.locator("[data-picker-time-col]");
+      const wantCols = i === 0 ? 3 : 1;
+      // 时间列在打开前才加载定位模块，列节点要等浮层真正挂上。
+      await eventually(async () => (await cols.count()) === wantCols);
+      expect(await cols.count()).toBe(wantCols);
       await pickTime(panel, times[i]);
       await attr(buttons.nth(i), "aria-label", expected[i]);
       await value(hidden.nth(i), initial[i]);

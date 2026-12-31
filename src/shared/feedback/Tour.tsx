@@ -26,12 +26,13 @@ import {
   type MaybeSignal,
   readMaybeSignal,
 } from "../form/maybe-signal.ts";
+import type { FullPopStylePlacement, PopSize } from "./popFixedStyle.ts";
 import {
-  flipPlacementToFit,
-  type FullPopStylePlacement,
-  popBoxForPlacement,
-  type PopSize,
-} from "./popFixedStyle.ts";
+  ensurePopFixedStyle,
+  loadedPopFixed,
+  popFixedRevision,
+  popFixedStyle,
+} from "./pop-fixed-load.ts";
 import { localizedDefaults } from "../../locale.ts";
 
 export interface TourStep {
@@ -146,7 +147,7 @@ function computeBubbleStyle(
   const popup = { width: bw, height: bh };
   const preferred = tourPreferredPlacement(placement);
   const resolved = placement === "auto"
-    ? flipPlacementToFit(
+    ? loadedPopFixed().flipPlacementToFit(
       preferred,
       rect,
       popup,
@@ -167,7 +168,7 @@ function computeBubbleStyle(
     usedW = Math.max(1, Math.min(bw, Math.floor(sideSpace)));
   }
   const fitted = { width: usedW, height: bh };
-  const box = popBoxForPlacement(rect, resolved, fitted, gap);
+  const box = loadedPopFixed().popBoxForPlacement(rect, resolved, fitted, gap);
   let top = box.top;
   let left = box.left;
   top = clamp(
@@ -339,6 +340,11 @@ export function Tour(props: TourProps): JSXRenderable {
 
   const markup = () => {
     if (!isOpen()) return null;
+    void popFixedRevision.value;
+    if (!popFixedStyle) {
+      void ensurePopFixedStyle();
+      return null;
+    }
     const idx = currentIndex();
     const step = steps[idx];
     if (!step) return null;

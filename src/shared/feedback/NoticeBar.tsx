@@ -8,7 +8,7 @@
 
 import { createSignal, type JSXRenderable, onCleanup } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
-import { Popconfirm } from "../../desktop/feedback/Popconfirm.tsx";
+import { ensurePopconfirm, loadedPopconfirm } from "./popconfirm-load.ts";
 import { isAlertClosed, writeAlertCloseCookie } from "./alert-close-cookie.ts";
 import { type MaybeSignal, readMaybeSignal } from "../form/maybe-signal.ts";
 import { IconInfo } from "../basic/icons/Info.tsx";
@@ -444,6 +444,7 @@ export function NoticeBar(props: NoticeBarProps): JSXRenderable {
           ? "vertical"
           : "horizontal";
         const closeConfirm = props.closeConfirm?.trim() || undefined;
+        const Popconfirm = closeConfirm ? loadedPopconfirm() : null;
         const closable = props.closable ??
           Boolean(closeConfirm || closeKey);
         const onClick = props.onClick;
@@ -477,6 +478,7 @@ export function NoticeBar(props: NoticeBarProps): JSXRenderable {
                 e.stopPropagation();
                 if (closeConfirm) {
                   confirmOpen.value = true;
+                  void ensurePopconfirm();
                   return;
                 }
                 persistAndDismiss();
@@ -573,7 +575,7 @@ export function NoticeBar(props: NoticeBarProps): JSXRenderable {
                   </div>
                 </div>
               )}
-            {closeConfirm && closeBtn
+            {Popconfirm && closeBtn && closeConfirm
               ? (
                 <Popconfirm
                   open={confirmOpen}

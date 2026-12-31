@@ -44,18 +44,10 @@ import {
   pickerTimeSegmentSingleColumnHeaderLabel,
 } from "./picker-format.ts";
 import {
-  pickerPortalZClass,
-  type PickerTimeColumnDraft,
-  pickerTimeColumnWrapClass,
-  pickerTimeListInnerWidthClass,
-  pickerTimeListScrollClass,
-  pickerTimeStripRowMultiClass,
-  pickerTimeStripSingleCenterWrapClass,
-  registerPickerFixedOverlayPositionAndOutsideClick,
-  resolvePickerViewportAttach,
-  runTimeStripPrimaryPointerPick,
-  schedulePickerTimeDraftColumnsScroll,
-} from "./picker-portal-utils.ts";
+  ensurePickerPortalUtils,
+  loadedPickerPortal,
+} from "./picker-portal-load.ts";
+import type { PickerTimeColumnDraft } from "./picker-portal-utils.ts";
 import { pickerCalendarIconProps } from "./picker-trigger-icon.ts";
 import { PickerTriggerText } from "./picker-trigger-text.tsx";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
@@ -481,8 +473,8 @@ function TimePickerTimeStrip(props: TimePickerTimeStripProps) {
       labels,
     );
     const colListClass = twMerge(
-      pickerTimeListScrollClass,
-      pickerTimeListInnerWidthClass,
+      loadedPickerPortal().pickerTimeListScrollClass,
+      loadedPickerPortal().pickerTimeListInnerWidthClass,
     );
 
     /** 仅一列：`HH` / `mm` / `ss`；不保留第二轨占位 */
@@ -495,11 +487,11 @@ function TimePickerTimeStrip(props: TimePickerTimeStripProps) {
         const selectedHour = hourSig.value;
         return (
           <div
-            class={pickerTimeStripSingleCenterWrapClass}
+            class={loadedPickerPortal().pickerTimeStripSingleCenterWrapClass}
             data-picker-time-strip-scope={stripScopeAttr}
           >
-            <div class={pickerTimeStripRowMultiClass}>
-              <div class={pickerTimeColumnWrapClass}>
+            <div class={loadedPickerPortal().pickerTimeStripRowMultiClass}>
+              <div class={loadedPickerPortal().pickerTimeColumnWrapClass}>
                 <div class={singleStripClass}>{singleColHeader}</div>
                 <div
                   class={colListClass}
@@ -526,7 +518,10 @@ function TimePickerTimeStrip(props: TimePickerTimeStripProps) {
                             : "",
                         )}
                         onPointerDown={(e: PointerEvent) =>
-                          runTimeStripPrimaryPointerPick(e, pickThisHour)}
+                          loadedPickerPortal().runTimeStripPrimaryPointerPick(
+                            e,
+                            pickThisHour,
+                          )}
                         onClick={pickThisHour}
                       >
                         {String(h).padStart(2, "0")}
@@ -543,11 +538,11 @@ function TimePickerTimeStrip(props: TimePickerTimeStripProps) {
         const selectedMinute = minuteSig.value;
         return (
           <div
-            class={pickerTimeStripSingleCenterWrapClass}
+            class={loadedPickerPortal().pickerTimeStripSingleCenterWrapClass}
             data-picker-time-strip-scope={stripScopeAttr}
           >
-            <div class={pickerTimeStripRowMultiClass}>
-              <div class={pickerTimeColumnWrapClass}>
+            <div class={loadedPickerPortal().pickerTimeStripRowMultiClass}>
+              <div class={loadedPickerPortal().pickerTimeColumnWrapClass}>
                 <div class={singleStripClass}>{singleColHeader}</div>
                 <div
                   class={colListClass}
@@ -574,7 +569,10 @@ function TimePickerTimeStrip(props: TimePickerTimeStripProps) {
                             : "",
                         )}
                         onPointerDown={(e: PointerEvent) =>
-                          runTimeStripPrimaryPointerPick(e, pickThisMinute)}
+                          loadedPickerPortal().runTimeStripPrimaryPointerPick(
+                            e,
+                            pickThisMinute,
+                          )}
                         onClick={pickThisMinute}
                       >
                         {String(m).padStart(2, "0")}
@@ -591,11 +589,11 @@ function TimePickerTimeStrip(props: TimePickerTimeStripProps) {
       const selectedSecond = secondSig.value;
       return (
         <div
-          class={pickerTimeStripSingleCenterWrapClass}
+          class={loadedPickerPortal().pickerTimeStripSingleCenterWrapClass}
           data-picker-time-strip-scope={stripScopeAttr}
         >
-          <div class={pickerTimeStripRowMultiClass}>
-            <div class={pickerTimeColumnWrapClass}>
+          <div class={loadedPickerPortal().pickerTimeStripRowMultiClass}>
+            <div class={loadedPickerPortal().pickerTimeColumnWrapClass}>
               <div class={singleStripClass}>{singleColHeader}</div>
               <div
                 class={colListClass}
@@ -622,7 +620,10 @@ function TimePickerTimeStrip(props: TimePickerTimeStripProps) {
                           : "",
                       )}
                       onPointerDown={(e: PointerEvent) =>
-                        runTimeStripPrimaryPointerPick(e, pickThisSecond)}
+                        loadedPickerPortal().runTimeStripPrimaryPointerPick(
+                          e,
+                          pickThisSecond,
+                        )}
                       onClick={pickThisSecond}
                     >
                       {String(s).padStart(2, "0")}
@@ -636,14 +637,14 @@ function TimePickerTimeStrip(props: TimePickerTimeStripProps) {
       );
     }
 
-    const colWrapClass = pickerTimeColumnWrapClass;
+    const colWrapClass = loadedPickerPortal().pickerTimeColumnWrapClass;
     /** 多列：一次读入稿，三列 map 内均用标量（对齐 Nav→Calendar 传值方式） */
     const selectedHour = hourSig.value;
     const selectedMinute = minuteSig.value;
     const selectedSecond = secondSig.value;
     return (
       <div
-        class={pickerTimeStripRowMultiClass}
+        class={loadedPickerPortal().pickerTimeStripRowMultiClass}
         data-picker-time-strip-scope={stripScopeAttr}
       >
         {showHourCol && (
@@ -674,7 +675,10 @@ function TimePickerTimeStrip(props: TimePickerTimeStripProps) {
                       selectedHour === h ? PICKER_TIME_LIST_ITEM_SELECTED : "",
                     )}
                     onPointerDown={(e: PointerEvent) =>
-                      runTimeStripPrimaryPointerPick(e, pickThisHour)}
+                      loadedPickerPortal().runTimeStripPrimaryPointerPick(
+                        e,
+                        pickThisHour,
+                      )}
                     onClick={pickThisHour}
                   >
                     {String(h).padStart(2, "0")}
@@ -714,7 +718,10 @@ function TimePickerTimeStrip(props: TimePickerTimeStripProps) {
                         : "",
                     )}
                     onPointerDown={(e: PointerEvent) =>
-                      runTimeStripPrimaryPointerPick(e, pickThisMinute)}
+                      loadedPickerPortal().runTimeStripPrimaryPointerPick(
+                        e,
+                        pickThisMinute,
+                      )}
                     onClick={pickThisMinute}
                   >
                     {String(m).padStart(2, "0")}
@@ -754,7 +761,10 @@ function TimePickerTimeStrip(props: TimePickerTimeStripProps) {
                         : "",
                     )}
                     onPointerDown={(e: PointerEvent) =>
-                      runTimeStripPrimaryPointerPick(e, pickThisSecond)}
+                      loadedPickerPortal().runTimeStripPrimaryPointerPick(
+                        e,
+                        pickThisSecond,
+                      )}
                     onClick={pickThisSecond}
                   >
                     {String(s).padStart(2, "0")}
@@ -983,45 +993,51 @@ export function TimePicker(props: TimePickerProps): JSXRenderable {
       return;
     }
     globalThis.queueMicrotask(() => {
-      if (resolveFormControlDisabled(props.disabled)) return;
-      const raw = rawResolved();
+      void (async () => {
+        if (resolveFormControlDisabled(props.disabled)) return;
+        if (openState.value) return;
+        await ensurePickerPortalUtils();
+        if (resolveFormControlDisabled(props.disabled)) return;
+        if (openState.value) return;
+        const raw = rawResolved();
 
-      /** 合并打开时的多次 signal 写入，避免与浮层位置同步叠加后主线程过载 */
-      batch(() => {
-        /** 无已选值时草稿对齐本地「此刻」，避免浮层默认停在 00:00 */
-        const nowHms = getLocalTimeHourMinuteSecond();
-        const [nH, nM, nS] = nowHms;
-        if (mode === "single") {
-          const rv = typeof raw === "string" ? raw : "";
-          const p = parseTimeStringWithSpec(rv, timeFormatSpec);
-          if (p) {
-            draftHour.value = p[0];
-            draftMinute.value = p[1];
-            draftSecond.value = p[2];
+        /** 合并打开时的多次 signal 写入，避免与浮层位置同步叠加后主线程过载 */
+        batch(() => {
+          /** 无已选值时草稿对齐本地「此刻」，避免浮层默认停在 00:00 */
+          const nowHms = getLocalTimeHourMinuteSecond();
+          const [nH, nM, nS] = nowHms;
+          if (mode === "single") {
+            const rv = typeof raw === "string" ? raw : "";
+            const p = parseTimeStringWithSpec(rv, timeFormatSpec);
+            if (p) {
+              draftHour.value = p[0];
+              draftMinute.value = p[1];
+              draftSecond.value = p[2];
+            } else {
+              draftHour.value = nH;
+              draftMinute.value = nM;
+              draftSecond.value = nS;
+            }
+          } else if (mode === "range") {
+            const o = isTimeRangeValue(raw) ? raw : {};
+            const ps = parseTimeStringWithSpec(o.start, timeFormatSpec);
+            const pe = parseTimeStringWithSpec(o.end, timeFormatSpec);
+            draftRangeStartH.value = ps?.[0] ?? nH;
+            draftRangeStartM.value = ps?.[1] ?? nM;
+            draftRangeStartS.value = ps?.[2] ?? nS;
+            draftRangeEndH.value = pe?.[0] ?? nH;
+            draftRangeEndM.value = pe?.[1] ?? nM;
+            draftRangeEndS.value = pe?.[2] ?? nS;
           } else {
+            draftMultiple.value = isHmStringArray(raw) ? [...raw].sort() : [];
             draftHour.value = nH;
             draftMinute.value = nM;
             draftSecond.value = nS;
           }
-        } else if (mode === "range") {
-          const o = isTimeRangeValue(raw) ? raw : {};
-          const ps = parseTimeStringWithSpec(o.start, timeFormatSpec);
-          const pe = parseTimeStringWithSpec(o.end, timeFormatSpec);
-          draftRangeStartH.value = ps?.[0] ?? nH;
-          draftRangeStartM.value = ps?.[1] ?? nM;
-          draftRangeStartS.value = ps?.[2] ?? nS;
-          draftRangeEndH.value = pe?.[0] ?? nH;
-          draftRangeEndM.value = pe?.[1] ?? nM;
-          draftRangeEndS.value = pe?.[2] ?? nS;
-        } else {
-          draftMultiple.value = isHmStringArray(raw) ? [...raw].sort() : [];
-          draftHour.value = nH;
-          draftMinute.value = nM;
-          draftSecond.value = nS;
-        }
-        openState.value = true;
-      });
-      registerDropdownEsc(closePickerOverlay);
+          openState.value = true;
+        });
+        registerDropdownEsc(closePickerOverlay);
+      })();
     });
   };
 
@@ -1040,7 +1056,7 @@ export function TimePicker(props: TimePickerProps): JSXRenderable {
     void draftRangeEndM.value;
     void draftRangeEndS.value;
     globalThis.queueMicrotask(() => {
-      schedulePickerTimeDraftColumnsScroll(
+      loadedPickerPortal().schedulePickerTimeDraftColumnsScroll(
         () => outsidePanelEl.current,
         () =>
           buildTimePickerOpenTimeScrollDrafts(
@@ -1167,10 +1183,11 @@ export function TimePicker(props: TimePickerProps): JSXRenderable {
       <Show when={openState}>
         {() => {
           /** 视口浮层：避开表格等滚动容器的 overflow 裁切 */
-          const useViewportPanel = resolvePickerViewportAttach(
-            props.panelAttach,
-            triggerRef.current,
-          );
+          const useViewportPanel = loadedPickerPortal()
+            .resolvePickerViewportAttach(
+              props.panelAttach,
+              triggerRef.current,
+            );
           return (
             <div
               role="dialog"
@@ -1178,7 +1195,7 @@ export function TimePicker(props: TimePickerProps): JSXRenderable {
               class={twMerge(
                 "pointer-events-auto w-max min-w-30 max-w-[min(100vw-1rem,24rem)] p-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-lg flex flex-col gap-2",
                 useViewportPanel
-                  ? twMerge("fixed", pickerPortalZClass)
+                  ? twMerge("fixed", loadedPickerPortal().pickerPortalZClass)
                   : "absolute left-0 top-full z-1070 mt-1",
               )}
               ref={(el: HTMLElement | null) => {
@@ -1191,19 +1208,21 @@ export function TimePicker(props: TimePickerProps): JSXRenderable {
                 outsidePanelEl.current = el;
                 globalThis.queueMicrotask(() => {
                   if (outsidePanelEl.current !== el) return;
-                  const viewport = resolvePickerViewportAttach(
-                    props.panelAttach,
-                    triggerRef.current,
-                  );
-                  registerPickerFixedOverlayPositionAndOutsideClick(
-                    el,
-                    triggerRef,
-                    closePickerOverlay,
-                    outsidePointerCleanup,
-                    pickerAnchorScrollCleanup,
-                    { panelMinWidth: 288 },
-                    viewport ? undefined : { fixedToViewport: false },
-                  );
+                  const viewport = loadedPickerPortal()
+                    .resolvePickerViewportAttach(
+                      props.panelAttach,
+                      triggerRef.current,
+                    );
+                  loadedPickerPortal()
+                    .registerPickerFixedOverlayPositionAndOutsideClick(
+                      el,
+                      triggerRef,
+                      closePickerOverlay,
+                      outsidePointerCleanup,
+                      pickerAnchorScrollCleanup,
+                      { panelMinWidth: 288 },
+                      viewport ? undefined : { fixedToViewport: false },
+                    );
                 });
               }}
             >

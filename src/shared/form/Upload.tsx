@@ -21,14 +21,7 @@ import {
   DEFAULT_UI_VIEW_UPLOAD_OBJECT_PATH,
   fileMatchesAccept,
   resolveUiViewUploadPluginBase,
-  uploadFilePhasedChunks,
-  uploadFileSimple,
-  uploadFileViaUiViewBase,
-} from "./upload-http.ts";
-export {
-  DEFAULT_UI_VIEW_UPLOAD_BASE_PATH,
-  uploadFileViaUiViewBase,
-} from "./upload-http.ts";
+} from "./upload-base-path.ts";
 import {
   resolveFormControlDisabled,
   resolveFormControlSize,
@@ -57,8 +50,15 @@ export interface UploadFile {
   size?: number;
   /** 失败时的说明 */
   errorMessage?: string;
-  /** 上传成功后的远程地址 */
+  /** 上传成功后的远程地址。隐藏域和 onUploadSuccess 用这一条字符串。 */
   resultUrl?: string;
+  /**
+   * 列表缩略图。有尺寸图时是面积最小那张的主格式。
+   * 没有时留空，显示改用 {@link resultUrl}。
+   */
+  previewSrc?: string;
+  /** 缩略图的下一种格式。主图打不开时交给 Image 的 compatSrc。 */
+  previewCompatSrc?: string;
 }
 
 /**
@@ -100,6 +100,7 @@ export interface UploadCoreProps {
   error?: boolean;
   /**
    * 为 true 时上传成功后在列表项下展示图片缩略图；默认 false。
+   * 图片用 Image：有尺寸图时显示最小的那张，主格式失败再试下一种格式。
    * `accept` 含 `image` 时任意成功 URL 均尝试预览，否则按 URL 后缀 / `data:image/` 判断。
    */
   preview?: boolean;
@@ -366,6 +367,21 @@ function newUploadUid(): string {
  * @param url 服务端或 `requestUpload` 返回的地址
  * @param accept 与组件 `accept` 一致，含 `image` 时放宽为「按图片处理」
  */
+type UploadImageView = typeof import("../data-display/Image.tsx").Image;
+
+let uploadImageView: UploadImageView | undefined;
+let uploadImageViewLoad: Promise<UploadImageView> | undefined;
+
+/** 第一次要显示图片时再载入 Image，避免上传控件首屏带上预览实现。 */
+function loadUploadImageView(): Promise<UploadImageView> {
+  if (uploadImageView) return Promise.resolve(uploadImageView);
+  uploadImageViewLoad ??= import("../data-display/Image.tsx").then((mod) => {
+    uploadImageView = mod.Image;
+    return mod.Image;
+  });
+  return uploadImageViewLoad;
+}
+
 function canPreviewUploadedImage(url: string, accept?: string): boolean {
   const u = url.trim();
   if (!u) return false;
@@ -486,13 +502,21 @@ export function Upload(props: UploadProps): JSXRenderable {
 
     const run = async () => {
       try {
+        const http = await import("./upload-http.ts");
         let url: string;
+        let previewSrc: string | undefined;
+        let previewCompatSrc: string | undefined;
+        const rememberPreview = (body: unknown) => {
+          const parsed = http.uploadPreviewFromCompleteBody(body);
+          previewSrc = parsed.previewSrc;
+          previewCompatSrc = parsed.previewCompatSrc;
+        };
         if (requestUpload) {
           url = await requestUpload(file, ac.signal);
         } else {
           const pluginBase = resolveUiViewUploadPluginBase(action);
           if (pluginBase) {
-            url = await uploadFileViaUiViewBase(pluginBase, file, {
+            url = await http.uploadFileViaUiViewBase(pluginBase, file, {
               method,
               headers,
               withCredentials,
@@ -504,13 +528,14 @@ export function Upload(props: UploadProps): JSXRenderable {
                 updateItem({ progress: pct });
               },
               getValueFromResponse,
+              inspectResponse: rememberPreview,
             });
           } else if (action) {
             const useChunk = chunked === true ||
               (chunked === "auto" && file.size > chunkThreshold);
             const gv = getValueFromResponse;
             if (useChunk) {
-              url = await uploadFilePhasedChunks(action, file, {
+              url = await http.uploadFilePhasedChunks(action, file, {
                 method,
                 headers,
                 withCredentials,
@@ -523,7 +548,7 @@ export function Upload(props: UploadProps): JSXRenderable {
                 getValueFromResponse: gv,
               });
             } else {
-              url = await uploadFileSimple(action, file, {
+              url = await http.uploadFileSimple(action, file, {
                 method,
                 headers,
                 withCredentials,
@@ -546,33 +571,37 @@ export function Upload(props: UploadProps): JSXRenderable {
         // Custom transports may ignore AbortSignal and resolve after removal/replacement.
         // Their late success must not recreate a canceled row or overwrite its hidden value.
         if (ac.signal.aborted) return;
+        const thumbSrc = previewSrc || url;
+        if (preview && canPreviewUploadedImage(thumbSrc, accept)) {
+          try {
+            await loadUploadImageView();
+          } catch {
+            /* Image 没载上时下面改用原生 img */
+          }
+        }
+        if (ac.signal.aborted) return;
         const cur = items.value;
         const hasRow = cur.some((it) => it.uid === uid);
+        const donePatch = {
+          status: "done" as const,
+          progress: 100,
+          resultUrl: url,
+          previewSrc,
+          previewCompatSrc,
+          errorMessage: undefined,
+        };
         /**
          * 异步结束时若列表已被误清空，仍补一条完成项，保证缩略图/列表与隐藏域和接口结果一致。
          */
         const list: UploadFile[] = hasRow
-          ? cur.map((it) =>
-            it.uid === uid
-              ? {
-                ...it,
-                status: "done" as const,
-                progress: 100,
-                resultUrl: url,
-                errorMessage: undefined,
-              }
-              : it
-          )
+          ? cur.map((it) => it.uid === uid ? { ...it, ...donePatch } : it)
           : [
             ...cur,
             {
               uid,
               name: file.name,
               size: file.size,
-              status: "done" as const,
-              progress: 100,
-              resultUrl: url,
-              errorMessage: undefined,
+              ...donePatch,
             },
           ];
         fileByUid.set(uid, file);
@@ -714,6 +743,8 @@ export function Upload(props: UploadProps): JSXRenderable {
           progress: undefined,
           errorMessage: undefined,
           resultUrl: undefined,
+          previewSrc: undefined,
+          previewCompatSrc: undefined,
         }
         : it
     );
@@ -722,6 +753,149 @@ export function Upload(props: UploadProps): JSXRenderable {
 
   const showDragZone = drag !== false;
   const hiddenId = id ? `${id}-value` : undefined;
+
+  /**
+   * 列表项放在 JSX 表达式外面。文档站 esbuild 解析不了
+   * `{() => items.map(() => { return (<li/>); })}` 这种写法。
+   */
+  const renderFileItem = (file: UploadFile) => {
+    const thumbSrc = file.previewSrc || file.resultUrl;
+    const showThumb = Boolean(
+      preview &&
+        file.status === "done" &&
+        thumbSrc &&
+        canPreviewUploadedImage(thumbSrc, accept),
+    );
+    const PreviewImage = uploadImageView;
+    return (
+      <li
+        key={file.uid}
+        class="relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-lg border border-slate-200/90 bg-slate-100 p-2 dark:border-slate-600/70 dark:bg-slate-700/50"
+      >
+        {showThumb && thumbSrc && (
+          <div class="aspect-square w-full shrink-0 overflow-hidden rounded-md border border-slate-200/80 bg-slate-50 dark:border-slate-600 dark:bg-slate-800/80">
+            {PreviewImage
+              ? (
+                <PreviewImage
+                  src={thumbSrc}
+                  compatSrc={file.previewCompatSrc}
+                  alt={file.name}
+                  fit="contain"
+                  preview
+                  lazy
+                  class="block h-full w-full"
+                />
+              )
+              : (
+                <img
+                  src={thumbSrc}
+                  alt={file.name}
+                  class="h-full w-full object-contain"
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
+          </div>
+        )}
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <span
+            class="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-100"
+            title={file.name}
+          >
+            {file.name}
+            {file.size != null && file.size >= 0 && (
+              <span class="text-slate-500 dark:text-slate-400 font-normal">
+                {" "}
+                · {formatUploadFileSize(file.size)}
+              </span>
+            )}
+          </span>
+          {file.status === "pending" && (
+            <span
+              class="shrink-0 text-xs text-slate-400 dark:text-slate-500"
+              aria-label={m.pending}
+            >
+              …
+            </span>
+          )}
+          {file.status === "uploading" && file.progress != null && (
+            <span class="shrink-0 w-11 text-right text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              {Math.round(file.progress)}%
+            </span>
+          )}
+          {file.status === "done" && (
+            <span
+              class="shrink-0 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+              aria-label={m.done}
+            >
+              OK
+            </span>
+          )}
+          {file.status === "error" && (
+            <span
+              class="shrink-0 text-xs font-medium text-red-600 dark:text-red-400"
+              title={file.errorMessage}
+              aria-label={m.error}
+            >
+              !
+            </span>
+          )}
+          {file.status === "error" && fileByUid.has(file.uid) && (
+            <button
+              type="button"
+              class="shrink-0 text-xs text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
+              disabled={disabled}
+              onClick={() => handleRetryByUid(file.uid)}
+            >
+              {m.retry}
+            </button>
+          )}
+          <button
+            type="button"
+            class="shrink-0 p-0.5 rounded text-slate-400 hover:text-red-600 dark:hover:text-red-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+            aria-label={file.status === "uploading"
+              ? m.cancelOrRemove(file.name)
+              : m.remove(file.name)}
+            disabled={disabled}
+            onClick={() => handleRemoveByUid(file.uid)}
+          >
+            <svg
+              class="size-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </button>
+        </div>
+        {file.status === "error" && file.errorMessage && (
+          <p class="text-xs text-red-600 dark:text-red-400 truncate pl-0.5">
+            {file.errorMessage}
+          </p>
+        )}
+        {file.status === "uploading" && (
+          <div
+            class="absolute bottom-0 left-0 right-0 h-0.5 overflow-hidden rounded-b bg-slate-200 dark:bg-slate-600"
+            role="progressbar"
+            aria-valuenow={file.progress ?? 0}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              class="h-full rounded bg-blue-500"
+              style={{ width: `${file.progress ?? 0}%` }}
+            />
+          </div>
+        )}
+      </li>
+    );
+  };
 
   /** 透明 file input：覆盖可点击区域 */
   const fileInputOverlay = (
@@ -831,124 +1005,7 @@ export function Upload(props: UploadProps): JSXRenderable {
           )}
         role="list"
       >
-        {() =>
-          items.value.map((file) => (
-            <li
-              key={file.uid}
-              class="relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-lg border border-slate-200/90 bg-slate-100 p-2 dark:border-slate-600/70 dark:bg-slate-700/50"
-            >
-              {preview &&
-                file.status === "done" &&
-                file.resultUrl &&
-                canPreviewUploadedImage(file.resultUrl, accept) && (
-                <div class="aspect-square w-full shrink-0 overflow-hidden rounded-md border border-slate-200/80 bg-slate-50 dark:border-slate-600 dark:bg-slate-800/80">
-                  <img
-                    src={file.resultUrl}
-                    alt={file.name}
-                    class="h-full w-full object-contain"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-              )}
-              <div class="flex min-w-0 flex-wrap items-center gap-2">
-                <span
-                  class="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-100"
-                  title={file.name}
-                >
-                  {file.name}
-                  {file.size != null && file.size >= 0 && (
-                    <span class="text-slate-500 dark:text-slate-400 font-normal">
-                      {" "}
-                      · {formatUploadFileSize(file.size)}
-                    </span>
-                  )}
-                </span>
-                {file.status === "pending" && (
-                  <span
-                    class="shrink-0 text-xs text-slate-400 dark:text-slate-500"
-                    aria-label={m.pending}
-                  >
-                    …
-                  </span>
-                )}
-                {file.status === "uploading" && file.progress != null && (
-                  <span class="shrink-0 w-11 text-right text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    {Math.round(file.progress)}%
-                  </span>
-                )}
-                {file.status === "done" && (
-                  <span
-                    class="shrink-0 text-xs font-medium text-emerald-600 dark:text-emerald-400"
-                    aria-label={m.done}
-                  >
-                    OK
-                  </span>
-                )}
-                {file.status === "error" && (
-                  <span
-                    class="shrink-0 text-xs font-medium text-red-600 dark:text-red-400"
-                    title={file.errorMessage}
-                    aria-label={m.error}
-                  >
-                    !
-                  </span>
-                )}
-                {file.status === "error" && fileByUid.has(file.uid) && (
-                  <button
-                    type="button"
-                    class="shrink-0 text-xs text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
-                    disabled={disabled}
-                    onClick={() => handleRetryByUid(file.uid)}
-                  >
-                    {m.retry}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  class="shrink-0 p-0.5 rounded text-slate-400 hover:text-red-600 dark:hover:text-red-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-                  aria-label={file.status === "uploading"
-                    ? m.cancelOrRemove(file.name)
-                    : m.remove(file.name)}
-                  disabled={disabled}
-                  onClick={() => handleRemoveByUid(file.uid)}
-                >
-                  <svg
-                    class="size-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
-                </button>
-              </div>
-              {file.status === "error" && file.errorMessage && (
-                <p class="text-xs text-red-600 dark:text-red-400 truncate pl-0.5">
-                  {file.errorMessage}
-                </p>
-              )}
-              {file.status === "uploading" && (
-                <div
-                  class="absolute bottom-0 left-0 right-0 h-0.5 overflow-hidden rounded-b bg-slate-200 dark:bg-slate-600"
-                  role="progressbar"
-                  aria-valuenow={file.progress ?? 0}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div
-                    class="h-full rounded bg-blue-500"
-                    style={{ width: `${file.progress ?? 0}%` }}
-                  />
-                </div>
-              )}
-            </li>
-          ))}
+        {() => items.value.map((file) => renderFileItem(file))}
       </ul>
     </div>
   );

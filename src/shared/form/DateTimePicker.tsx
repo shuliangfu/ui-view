@@ -38,10 +38,16 @@ import {
   pickerTriggerSizeClasses,
   pickerTriggerSurface,
 } from "./input-focus-ring.ts";
+import type { PickerCalendarHeaderPanel } from "./picker-calendar-nav.tsx";
 import {
-  type PickerCalendarHeaderPanel,
-  PickerCalendarNav,
-} from "./picker-calendar-nav.tsx";
+  ensurePickerCalendarNav,
+  pickerCalendarNav,
+} from "./picker-calendar-load.ts";
+import {
+  ensurePickerPortalUtils,
+  loadedPickerPortal,
+} from "./picker-portal-load.ts";
+import type { PickerTimeColumnDraft } from "./picker-portal-utils.ts";
 import {
   DEFAULT_DATETIME_FORMAT,
   formatDateTimeWithSpec,
@@ -53,19 +59,6 @@ import {
   type PickerTimeGranularity,
   pickerTimeSegmentSingleColumnHeaderLabel,
 } from "./picker-format.ts";
-import {
-  pickerPortalZClass,
-  type PickerTimeColumnDraft,
-  pickerTimeColumnWrapClass,
-  pickerTimeListInnerWidthClass,
-  pickerTimeListScrollClass,
-  pickerTimeStripRowMultiClass,
-  pickerTimeStripSingleCenterWrapClass,
-  registerPickerFixedOverlayPositionAndOutsideClick,
-  resolvePickerViewportAttach,
-  runTimeStripPrimaryPointerPick,
-  schedulePickerTimeDraftColumnsScroll,
-} from "./picker-portal-utils.ts";
 import { pickerCalendarIconProps } from "./picker-trigger-icon.ts";
 import { PickerTriggerText } from "./picker-trigger-text.tsx";
 import { createOptionalValueState, type MaybeSignal } from "./maybe-signal.ts";
@@ -498,12 +491,12 @@ function DateTimePickerTimeStrip(props: DateTimePickerTimeStripProps) {
       "text-xs font-medium text-slate-500 dark:text-slate-400 px-2 py-1 text-center border-b border-slate-200 dark:border-slate-600";
     const timeStripSingleCol = timeColCount === 1;
     const timeStripRowClass = timeStripSingleCol
-      ? pickerTimeStripSingleCenterWrapClass
-      : pickerTimeStripRowMultiClass;
-    const timeColWrapClass = pickerTimeColumnWrapClass;
+      ? loadedPickerPortal().pickerTimeStripSingleCenterWrapClass
+      : loadedPickerPortal().pickerTimeStripRowMultiClass;
+    const timeColWrapClass = loadedPickerPortal().pickerTimeColumnWrapClass;
     const timeColListClass = twMerge(
-      pickerTimeListScrollClass,
-      pickerTimeListInnerWidthClass,
+      loadedPickerPortal().pickerTimeListScrollClass,
+      loadedPickerPortal().pickerTimeListInnerWidthClass,
     );
 
     const activeHour = editingRangeEnd.value ? draftEndHour : draftStartHour;
@@ -540,8 +533,13 @@ function DateTimePickerTimeStrip(props: DateTimePickerTimeStripProps) {
           ? (
             tg === "hour"
               ? (
-                <div class={pickerTimeStripSingleCenterWrapClass}>
-                  <div class={pickerTimeStripRowMultiClass}>
+                <div
+                  class={loadedPickerPortal()
+                    .pickerTimeStripSingleCenterWrapClass}
+                >
+                  <div
+                    class={loadedPickerPortal().pickerTimeStripRowMultiClass}
+                  >
                     <div class={timeColWrapClass}>
                       <div class={timeSingleStripClass}>
                         {timeSingleColHeader}
@@ -570,7 +568,8 @@ function DateTimePickerTimeStrip(props: DateTimePickerTimeStripProps) {
                                 selectedHourVal === h ? listSelected : "",
                               )}
                               onPointerDown={(e: PointerEvent) =>
-                                runTimeStripPrimaryPointerPick(e, pick)}
+                                loadedPickerPortal()
+                                  .runTimeStripPrimaryPointerPick(e, pick)}
                               onClick={pick}
                             >
                               {String(h).padStart(2, "0")}
@@ -584,8 +583,13 @@ function DateTimePickerTimeStrip(props: DateTimePickerTimeStripProps) {
               )
               : tg === "minute"
               ? (
-                <div class={pickerTimeStripSingleCenterWrapClass}>
-                  <div class={pickerTimeStripRowMultiClass}>
+                <div
+                  class={loadedPickerPortal()
+                    .pickerTimeStripSingleCenterWrapClass}
+                >
+                  <div
+                    class={loadedPickerPortal().pickerTimeStripRowMultiClass}
+                  >
                     <div class={timeColWrapClass}>
                       <div class={timeSingleStripClass}>
                         {timeSingleColHeader}
@@ -618,7 +622,8 @@ function DateTimePickerTimeStrip(props: DateTimePickerTimeStripProps) {
                                   : "",
                               )}
                               onPointerDown={(e: PointerEvent) =>
-                                runTimeStripPrimaryPointerPick(e, pick)}
+                                loadedPickerPortal()
+                                  .runTimeStripPrimaryPointerPick(e, pick)}
                               onClick={pick}
                             >
                               {String(minVal).padStart(2, "0")}
@@ -631,8 +636,13 @@ function DateTimePickerTimeStrip(props: DateTimePickerTimeStripProps) {
                 </div>
               )
               : (
-                <div class={pickerTimeStripSingleCenterWrapClass}>
-                  <div class={pickerTimeStripRowMultiClass}>
+                <div
+                  class={loadedPickerPortal()
+                    .pickerTimeStripSingleCenterWrapClass}
+                >
+                  <div
+                    class={loadedPickerPortal().pickerTimeStripRowMultiClass}
+                  >
                     <div class={timeColWrapClass}>
                       <div class={timeSingleStripClass}>
                         {timeSingleColHeader}
@@ -665,7 +675,8 @@ function DateTimePickerTimeStrip(props: DateTimePickerTimeStripProps) {
                                   : "",
                               )}
                               onPointerDown={(e: PointerEvent) =>
-                                runTimeStripPrimaryPointerPick(e, pick)}
+                                loadedPickerPortal()
+                                  .runTimeStripPrimaryPointerPick(e, pick)}
                               onClick={pick}
                             >
                               {String(secVal).padStart(2, "0")}
@@ -710,7 +721,10 @@ function DateTimePickerTimeStrip(props: DateTimePickerTimeStripProps) {
                             selectedHourVal === h ? listSelected : "",
                           )}
                           onPointerDown={(e: PointerEvent) =>
-                            runTimeStripPrimaryPointerPick(e, pick)}
+                            loadedPickerPortal().runTimeStripPrimaryPointerPick(
+                              e,
+                              pick,
+                            )}
                           onClick={pick}
                         >
                           {String(h).padStart(2, "0")}
@@ -749,7 +763,10 @@ function DateTimePickerTimeStrip(props: DateTimePickerTimeStripProps) {
                             selectedMinuteVal === minVal ? listSelected : "",
                           )}
                           onPointerDown={(e: PointerEvent) =>
-                            runTimeStripPrimaryPointerPick(e, pick)}
+                            loadedPickerPortal().runTimeStripPrimaryPointerPick(
+                              e,
+                              pick,
+                            )}
                           onClick={pick}
                         >
                           {String(minVal).padStart(2, "0")}
@@ -789,7 +806,10 @@ function DateTimePickerTimeStrip(props: DateTimePickerTimeStripProps) {
                             selectedSecondVal === secVal ? listSelected : "",
                           )}
                           onPointerDown={(e: PointerEvent) =>
-                            runTimeStripPrimaryPointerPick(e, pick)}
+                            loadedPickerPortal().runTimeStripPrimaryPointerPick(
+                              e,
+                              pick,
+                            )}
                           onClick={pick}
                         >
                           {String(secVal).padStart(2, "0")}
@@ -1077,80 +1097,94 @@ export function DateTimePicker(props: DateTimePickerProps): JSXRenderable {
       return;
     }
     globalThis.queueMicrotask(() => {
-      if (resolveFormControlDisabled(props.disabled)) return;
-      const { mode, dtFormatSpec, disabledDate } = getDateTimePickerDerivatives(
-        props,
-      );
-      const raw = selected.read();
+      void (async () => {
+        if (resolveFormControlDisabled(props.disabled)) return;
+        if (openState.value) return;
+        await Promise.all([
+          ensurePickerCalendarNav(),
+          ensurePickerPortalUtils(),
+        ]);
+        if (resolveFormControlDisabled(props.disabled)) return;
+        if (openState.value) return;
+        const { mode, dtFormatSpec, disabledDate } =
+          getDateTimePickerDerivatives(
+            props,
+          );
+        const raw = selected.read();
 
-      /** 与 DatePicker 一致：合并 signal 写入，降低打开帧与浮层同步叠加时的调度压力 */
-      batch(() => {
-        /** 无已解析时间部分时，时/分/秒草稿用本地此刻（与 {@link TimePicker} 行为一致） */
-        const nowHms = getLocalTimeHourMinuteSecond();
-        const [nH, nM, nS] = nowHms;
-        if (mode === "single") {
-          const rawStr = typeof raw === "string" ? raw : undefined;
-          const p = parseDateTimeStringWithSpec(rawStr, dtFormatSpec);
-          const base = p?.day ?? new Date();
-          let vd = base;
-          if (dtFormatSpec.dateGranularity === "year") {
-            vd = new Date(base.getFullYear(), 0, 1);
-          } else if (dtFormatSpec.dateGranularity === "year-month") {
-            vd = new Date(base.getFullYear(), base.getMonth(), 1);
-          }
-          viewDate.value = vd;
-          if (p) {
-            draftDay.value = dtFormatSpec.dateGranularity === "day"
-              ? p.day
-              : vd;
-            draftHour.value = p.hour;
-            draftMinute.value = p.minute;
-            draftSecond.value = p.second;
+        /** 与 DatePicker 一致：合并 signal 写入，降低打开帧与浮层同步叠加时的调度压力 */
+        batch(() => {
+          /** 无已解析时间部分时，时/分/秒草稿用本地此刻（与 {@link TimePicker} 行为一致） */
+          const nowHms = getLocalTimeHourMinuteSecond();
+          const [nH, nM, nS] = nowHms;
+          if (mode === "single") {
+            const rawStr = typeof raw === "string" ? raw : undefined;
+            const p = parseDateTimeStringWithSpec(rawStr, dtFormatSpec);
+            const base = p?.day ?? new Date();
+            let vd = base;
+            if (dtFormatSpec.dateGranularity === "year") {
+              vd = new Date(base.getFullYear(), 0, 1);
+            } else if (dtFormatSpec.dateGranularity === "year-month") {
+              vd = new Date(base.getFullYear(), base.getMonth(), 1);
+            }
+            viewDate.value = vd;
+            if (p) {
+              draftDay.value = dtFormatSpec.dateGranularity === "day"
+                ? p.day
+                : vd;
+              draftHour.value = p.hour;
+              draftMinute.value = p.minute;
+              draftSecond.value = p.second;
+            } else {
+              draftDay.value = dtFormatSpec.dateGranularity === "day"
+                ? defaultPickerDayWhenNoValue(base, disabledDate)
+                : vd;
+              draftHour.value = nH;
+              draftMinute.value = nM;
+              draftSecond.value = nS;
+            }
+          } else if (mode === "range") {
+            const o = isDateTimeRangeValue(raw) ? raw : {};
+            const ps = parseDateTimeStringWithSpec(o.start, dtFormatSpec);
+            const pe = parseDateTimeStringWithSpec(o.end, dtFormatSpec);
+            draftStartDay.value = ps?.day ?? null;
+            draftStartHour.value = ps?.hour ?? nH;
+            draftStartMinute.value = ps?.minute ?? nM;
+            draftStartSecond.value = ps?.second ?? nS;
+            draftEndDay.value = pe?.day ?? null;
+            draftEndHour.value = pe?.hour ?? nH;
+            draftEndMinute.value = pe?.minute ?? nM;
+            draftEndSecond.value = pe?.second ?? nS;
+            editingRangeEnd.value = false;
+            const view = ps?.day ?? pe?.day ?? new Date();
+            viewDate.value = view;
           } else {
-            draftDay.value = dtFormatSpec.dateGranularity === "day"
-              ? defaultPickerDayWhenNoValue(base, disabledDate)
-              : vd;
+            draftDtList.value = isDateTimeStringArray(raw)
+              ? [...raw].sort()
+              : [];
             draftHour.value = nH;
             draftMinute.value = nM;
             draftSecond.value = nS;
+            const first = draftDtList.value[0];
+            const fp = parseDateTimeStringWithSpec(first, dtFormatSpec);
+            viewDate.value = fp?.day ?? new Date();
           }
-        } else if (mode === "range") {
-          const o = isDateTimeRangeValue(raw) ? raw : {};
-          const ps = parseDateTimeStringWithSpec(o.start, dtFormatSpec);
-          const pe = parseDateTimeStringWithSpec(o.end, dtFormatSpec);
-          draftStartDay.value = ps?.day ?? null;
-          draftStartHour.value = ps?.hour ?? nH;
-          draftStartMinute.value = ps?.minute ?? nM;
-          draftStartSecond.value = ps?.second ?? nS;
-          draftEndDay.value = pe?.day ?? null;
-          draftEndHour.value = pe?.hour ?? nH;
-          draftEndMinute.value = pe?.minute ?? nM;
-          draftEndSecond.value = pe?.second ?? nS;
-          editingRangeEnd.value = false;
-          const view = ps?.day ?? pe?.day ?? new Date();
-          viewDate.value = view;
-        } else {
-          draftDtList.value = isDateTimeStringArray(raw) ? [...raw].sort() : [];
-          draftHour.value = nH;
-          draftMinute.value = nM;
-          draftSecond.value = nS;
-          const first = draftDtList.value[0];
-          const fp = parseDateTimeStringWithSpec(first, dtFormatSpec);
-          viewDate.value = fp?.day ?? new Date();
-        }
 
-        if (dtFormatSpec.dateGranularity === "year") {
-          headerPanel.value = "year";
-          /** 与 {@link PickerCalendarNav} 的 openYearPanel 一致 */
-          yearPageStart.value = yearGridPageStart(viewDate.value.getFullYear());
-        } else if (dtFormatSpec.dateGranularity === "year-month") {
-          headerPanel.value = "month";
-        } else {
-          headerPanel.value = "day";
-        }
-        openState.value = true;
-      });
-      registerDropdownEsc(closePickerOverlay);
+          if (dtFormatSpec.dateGranularity === "year") {
+            headerPanel.value = "year";
+            /** 与 {@link PickerCalendarNav} 的 openYearPanel 一致 */
+            yearPageStart.value = yearGridPageStart(
+              viewDate.value.getFullYear(),
+            );
+          } else if (dtFormatSpec.dateGranularity === "year-month") {
+            headerPanel.value = "month";
+          } else {
+            headerPanel.value = "day";
+          }
+          openState.value = true;
+        });
+        registerDropdownEsc(closePickerOverlay);
+      })();
     });
   };
 
@@ -1171,32 +1205,35 @@ export function DateTimePicker(props: DateTimePickerProps): JSXRenderable {
     void draftEndSecond.value;
     void editingRangeEnd.value;
     globalThis.queueMicrotask(() => {
-      schedulePickerTimeDraftColumnsScroll(() => outsidePanelEl.current, () => {
-        const flags = dateTimePickerScrollShowFlags(
-          dtFormatSpec.timeGranularity,
-        );
-        if (mode === "range") {
-          const atEnd = editingRangeEnd.value;
+      loadedPickerPortal().schedulePickerTimeDraftColumnsScroll(
+        () => outsidePanelEl.current,
+        () => {
+          const flags = dateTimePickerScrollShowFlags(
+            dtFormatSpec.timeGranularity,
+          );
+          if (mode === "range") {
+            const atEnd = editingRangeEnd.value;
+            return [
+              {
+                ...flags,
+                hour: atEnd ? draftEndHour.value : draftStartHour.value,
+                minute: atEnd ? draftEndMinute.value : draftStartMinute.value,
+                second: atEnd ? draftEndSecond.value : draftStartSecond.value,
+                stripScope: "default",
+              },
+            ];
+          }
           return [
             {
               ...flags,
-              hour: atEnd ? draftEndHour.value : draftStartHour.value,
-              minute: atEnd ? draftEndMinute.value : draftStartMinute.value,
-              second: atEnd ? draftEndSecond.value : draftStartSecond.value,
+              hour: draftHour.value,
+              minute: draftMinute.value,
+              second: draftSecond.value,
               stripScope: "default",
             },
           ];
-        }
-        return [
-          {
-            ...flags,
-            hour: draftHour.value,
-            minute: draftMinute.value,
-            second: draftSecond.value,
-            stripScope: "default",
-          },
-        ];
-      });
+        },
+      );
     });
   });
 
@@ -1306,15 +1343,18 @@ export function DateTimePicker(props: DateTimePickerProps): JSXRenderable {
       {/* 日期时间浮层：仅 Show 条件挂载，避免根树因 openState 整段 replace */}
       <Show when={openState}>
         {() => {
+          const CalendarNav = pickerCalendarNav;
+          if (!CalendarNav) return null;
           const { mode, dtFormatSpec, minDate, maxDate, disabledDate } =
             getDateTimePickerDerivatives(props);
           const showSecondCol = dtFormatSpec.timeGranularity === "second" ||
             dtFormatSpec.timeGranularity === "hour-minute-second";
           /** 视口浮层：避开表格等滚动容器的 overflow 裁切 */
-          const useViewportPanel = resolvePickerViewportAttach(
-            props.panelAttach,
-            triggerRef.current,
-          );
+          const useViewportPanel = loadedPickerPortal()
+            .resolvePickerViewportAttach(
+              props.panelAttach,
+              triggerRef.current,
+            );
 
           /**
            * 将多选稿中的每条日期时间串解析为自然日，供 {@link PickerCalendarNav} 内层订阅 `draftDtList` 更新高亮。
@@ -1340,7 +1380,7 @@ export function DateTimePicker(props: DateTimePickerProps): JSXRenderable {
                   ? "max-w-[min(100vw-1rem,32rem)]"
                   : "max-w-[min(100vw-1rem,28rem)]",
                 useViewportPanel
-                  ? twMerge("fixed", pickerPortalZClass)
+                  ? twMerge("fixed", loadedPickerPortal().pickerPortalZClass)
                   : "absolute left-0 top-full z-1070 mt-1",
               )}
               ref={(el: HTMLElement | null) => {
@@ -1353,19 +1393,21 @@ export function DateTimePicker(props: DateTimePickerProps): JSXRenderable {
                 outsidePanelEl.current = el;
                 globalThis.queueMicrotask(() => {
                   if (outsidePanelEl.current !== el) return;
-                  const viewport = resolvePickerViewportAttach(
-                    props.panelAttach,
-                    triggerRef.current,
-                  );
-                  registerPickerFixedOverlayPositionAndOutsideClick(
-                    el,
-                    triggerRef,
-                    closePickerOverlay,
-                    outsidePointerCleanup,
-                    pickerAnchorScrollCleanup,
-                    { panelMinWidth: showSecondCol ? 360 : 288 },
-                    viewport ? undefined : { fixedToViewport: false },
-                  );
+                  const viewport = loadedPickerPortal()
+                    .resolvePickerViewportAttach(
+                      props.panelAttach,
+                      triggerRef.current,
+                    );
+                  loadedPickerPortal()
+                    .registerPickerFixedOverlayPositionAndOutsideClick(
+                      el,
+                      triggerRef,
+                      closePickerOverlay,
+                      outsidePointerCleanup,
+                      pickerAnchorScrollCleanup,
+                      { panelMinWidth: showSecondCol ? 360 : 288 },
+                      viewport ? undefined : { fixedToViewport: false },
+                    );
                 });
               }}
             >
@@ -1426,7 +1468,7 @@ export function DateTimePicker(props: DateTimePickerProps): JSXRenderable {
 
               <div class="flex flex-col sm:flex-row sm:items-start gap-3">
                 <div class="w-full min-w-0 shrink-0 sm:w-[288px] sm:min-w-[288px] sm:max-w-[288px]">
-                  <PickerCalendarNav
+                  <CalendarNav
                     viewDate={viewDate}
                     panelMode={headerPanel}
                     yearPageStart={yearPageStart}

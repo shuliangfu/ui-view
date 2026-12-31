@@ -5,7 +5,6 @@
 import { describe, expect, it } from "@dreamer/test";
 import {
   applyDateFormats,
-  buildExportFile,
   columnSortKey,
   createLocalDataSource,
   CUSTOM_COL_PREFIX,
@@ -35,6 +34,7 @@ import {
   validateForm,
   validateSearchFields,
 } from "../../src/desktop/data-display/data-panel-utils.ts";
+import { buildExportFile } from "../../src/desktop/data-display/data-panel-export.ts";
 import {
   defaultDataPanelMessages,
   enDataPanelMessages,
