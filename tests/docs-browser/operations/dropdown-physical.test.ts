@@ -307,10 +307,15 @@ describe("Dropdown physical", () => {
       await pointerOn(page, menu(page));
       await page.waitForTimeout(160);
       await visible(menu(page));
+      // 收起是 100ms。离开后再查 isVisible / boundingBox，慢速 CI 上这两次往返会吃掉剩余窗口，
+      // 鼠标还没回到面板，菜单已经关掉。先记下面板中心，离开后立刻移回去，再等过关闭延迟确认仍开着。
+      const openBox = await menu(page).boundingBox();
+      if (!openBox) throw new Error("Missing menu rectangle");
       await pointerOff(page, target, menu(page));
-      await page.waitForTimeout(40);
-      await visible(menu(page));
-      await pointerOn(page, menu(page));
+      await page.mouse.move(
+        openBox.x + openBox.width / 2,
+        openBox.y + openBox.height / 2,
+      );
       await page.waitForTimeout(160);
       await visible(menu(page));
       await pointerOff(page, target, menu(page));
