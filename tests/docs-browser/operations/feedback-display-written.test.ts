@@ -183,7 +183,8 @@ describe("Feedback display written", () => {
                 name: "取消",
                 exact: true,
               }).boundingBox();
-            return !!ok && !!cancel && ok.x < cancel.x;
+            // 取消在左、确定在右
+            return !!ok && !!cancel && cancel.x < ok.x;
           });
           if (dismiss === "取消") {
             await held(
