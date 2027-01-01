@@ -2315,6 +2315,8 @@ const footerOrder = () => { const a = document.querySelector('[role="dialog"] [d
       expect(afterClick).toBe(true);
 
       // 动画：点击 ON 开关后，旋钮的 translateX 在 20px → 0px 之间出现中间值（不是瞬移）
+      // 类上的 0.2s 已在 check() 里核对。忙的 CI 上主线程一卡，200ms 会在两次采样之间跑完。
+      // 滑块的 style 只写 transform，元素上的 duration 会被换掉，所以用样式表把这一下拉长。
       const anim = await ev<{ samples: number[]; end: boolean }>(
         t,
         `
@@ -2325,25 +2327,32 @@ const footerOrder = () => { const a = document.querySelector('[role="dialog"] [d
         return new DOMMatrixReadOnly(getComputedStyle(knob()).transform).m41;
       };
       const mid = (s) => s.some((v) => v > 0.5 && v < 19.5);
+      const slow = document.createElement("style");
+      slow.textContent = ".duration-200{transition-duration:800ms !important}";
+      document.head.appendChild(slow);
       const sampleOff = async () => {
         const samples = [Math.round(tx() * 100) / 100];
         D.sw(k, 3).toggle();
         const t0 = performance.now();
-        while (performance.now() - t0 < 600) {
+        while (performance.now() - t0 < 1100) {
           samples.push(Math.round(tx() * 100) / 100);
-          await new Promise((r) => setTimeout(r, 16));
+          await new Promise((r) => requestAnimationFrame(() => r()));
         }
         return { samples, end: D.sw(k, 3).on };
       };
-      let shot = await sampleOff();
-      if (!mid(shot.samples)) {
-        if (!D.sw(k, 3).on) {
-          D.sw(k, 3).toggle();
-          await new Promise((r) => setTimeout(r, 280));
+      try {
+        let shot = await sampleOff();
+        for (let n = 0; !mid(shot.samples) && n < 2; n++) {
+          if (!D.sw(k, 3).on) {
+            D.sw(k, 3).toggle();
+            await new Promise((r) => setTimeout(r, 900));
+          }
+          shot = await sampleOff();
         }
-        shot = await sampleOff();
-      }
-      return shot;`,
+        return shot;
+      } finally {
+        slow.remove();
+      }`,
       );
       expect(anim.end).toBe(false);
       expect(anim.samples[0]).toBe(20);
