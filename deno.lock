@@ -112,7 +112,9 @@
       "dependencies": [
         "jsr:@dreamer/i18n@^1.1.2",
         "jsr:@dreamer/runtime-adapter@^1.2.2",
-        "jsr:@dreamer/service"
+        "jsr:@dreamer/service",
+        "npm:memcache-client",
+        "npm:redis@5.10.0"
       ]
     },
     "@dreamer/config@1.1.1": {
@@ -334,6 +336,7 @@
         "jsr:@dreamer/i18n@^1.1.3",
         "jsr:@dreamer/runtime-adapter@^1.2.3",
         "jsr:@dreamer/service",
+        "npm:mongodb",
         "npm:redis@^5.12.4"
       ]
     },
@@ -343,7 +346,9 @@
         "jsr:@dreamer/crypto",
         "jsr:@dreamer/i18n@^1.1.3",
         "jsr:@dreamer/logger@^1.1.1",
-        "jsr:@dreamer/runtime-adapter@^1.2.3"
+        "jsr:@dreamer/runtime-adapter@^1.2.3",
+        "npm:mongodb",
+        "npm:redis@5.10.0"
       ]
     },
     "@dreamer/storage@1.1.0": {
@@ -395,7 +400,9 @@
         "jsr:@dreamer/crypto",
         "jsr:@dreamer/i18n@^1.1.2",
         "jsr:@dreamer/logger@^1.1.0",
-        "jsr:@dreamer/runtime-adapter@^1.2.2"
+        "jsr:@dreamer/runtime-adapter@^1.2.2",
+        "npm:mongodb",
+        "npm:redis@5.10.0"
       ]
     }
   },
