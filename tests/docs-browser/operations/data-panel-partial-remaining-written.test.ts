@@ -355,7 +355,10 @@ async function coverRemainingChrome(
     );
   }
   if (!opts.skipPrint && await present(panel, "dp-print")) {
-    await panel.getByTestId("dp-print").click({ delay: 160 });
+    const printBtn = panel.getByTestId("dp-print");
+    // 密度成功提示固定在顶部居中。390 宽时卡片几乎铺满，盖住工具栏上的打印钮。
+    await scrollButtonToY(printBtn);
+    await printBtn.click({ delay: 160 });
   }
   if (await present(panel, "dp-copy")) {
     await page.context().grantPermissions([
@@ -377,7 +380,10 @@ async function coverRemainingChrome(
     }
     if (picked) {
       await page.evaluate(() => navigator.clipboard.writeText("not-table"));
-      await panel.getByTestId("dp-copy").click({ delay: 180 });
+      const copyBtn = panel.getByTestId("dp-copy");
+      // 同一条顶部提示也会盖住复制钮。先滚到提示下面再点。
+      await scrollButtonToY(copyBtn);
+      await copyBtn.click({ delay: 180 });
       await eventually(async () =>
         await page.evaluate(() => navigator.clipboard.readText()) !==
           "not-table"
