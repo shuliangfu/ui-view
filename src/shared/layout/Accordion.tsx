@@ -6,7 +6,7 @@
  * 内容区用 `grid` + `0fr`/`1fr` 过渡，单开切换时新旧面板开合节奏一致，避免 `max-h` 大值收起偏慢。
  */
 
-import { createSignal } from "@dreamer/view";
+import { createSignal, For } from "@dreamer/view";
 import type { JSXRenderable } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
@@ -100,7 +100,8 @@ export function Accordion(props: AccordionProps): JSXRenderable {
   };
 
   /**
-   * 外层直接返回容器 div，仅在**子节点**上用 `{() => ...}` 读 `getExpandedKeys()`。
+   * 外层直接返回容器 div。列表用 `For` 保住每一项节点。
+   * 展开态只写在 class / aria 的 getter 里，点开一项不会拆掉其它项，`grid` 开合才能播完。
    * 若整段 `return () => { ... }` 作为组件返回值，会与挂载本组件的 `insert` 的 effect
    * 处于同一层同步展平链中：该 effect 会订阅 `internalKeysRef`，重跑时再次执行
    * `Accordion(props)`，`createSignal` 被重复创建，展开态永远回到初值（表现为点不开）。
@@ -112,15 +113,11 @@ export function Accordion(props: AccordionProps): JSXRenderable {
         className,
       )}
     >
-      {() => {
-        const expandedSet = new Set(getExpandedKeys());
-        return items.map((item) => {
-          const isExpanded = expandedSet.has(item.key);
+      <For each={() => items} key={(item) => item.key}>
+        {(item) => {
+          const expanded = () => getExpandedKeys().includes(item.key);
           return (
-            <div
-              key={item.key}
-              class={twMerge("bg-white dark:bg-slate-800", itemClass)}
-            >
+            <div class={twMerge("bg-white dark:bg-slate-800", itemClass)}>
               <button
                 type="button"
                 class={twMerge(
@@ -128,17 +125,18 @@ export function Accordion(props: AccordionProps): JSXRenderable {
                   headerClass,
                 )}
                 disabled={item.disabled}
-                aria-expanded={isExpanded}
+                aria-expanded={() => expanded()}
                 aria-controls={`accordion-content-${instanceId}-${item.key}`}
                 id={`accordion-header-${instanceId}-${item.key}`}
                 onClick={() => !item.disabled && toggle(item.key)}
               >
                 <span>{item.header}</span>
                 <span
-                  class={twMerge(
-                    "shrink-0 w-5 h-5 text-slate-500 dark:text-slate-400 transition-transform duration-200 motion-reduce:transition-none",
-                    isExpanded && "rotate-180",
-                  )}
+                  class={() =>
+                    twMerge(
+                      "shrink-0 w-5 h-5 text-slate-500 dark:text-slate-400 transition-transform duration-200 motion-reduce:transition-none",
+                      expanded() && "rotate-180",
+                    )}
                 >
                   <IconChevronDown class="w-full h-full" />
                 </span>
@@ -147,10 +145,11 @@ export function Accordion(props: AccordionProps): JSXRenderable {
                 id={`accordion-content-${instanceId}-${item.key}`}
                 role="region"
                 aria-labelledby={`accordion-header-${instanceId}-${item.key}`}
-                class={twMerge(
-                  "grid overflow-hidden transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
-                  isExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-                )}
+                class={() =>
+                  twMerge(
+                    "grid overflow-hidden transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+                    expanded() ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+                  )}
               >
                 <div class="min-h-0 overflow-hidden">
                   <div
@@ -165,8 +164,8 @@ export function Accordion(props: AccordionProps): JSXRenderable {
               </div>
             </div>
           );
-        });
-      }}
+        }}
+      </For>
     </div>
   );
 }

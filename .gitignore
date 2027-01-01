@@ -1,6 +1,6 @@
 # Deno
 .deno/
-deno.lock
+# deno.lock is tracked so CI resolves the same dependency graph
 *.so
 *.dylib
 *.dll

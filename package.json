@@ -102,9 +102,9 @@
     "@dreamer/plugin": "npm:@jsr/dreamer__plugin@^1.1.1",
     "@dreamer/runtime-adapter": "npm:@jsr/dreamer__runtime-adapter@^1.2.5",
     "@dreamer/service": "npm:@jsr/dreamer__service@^1.1.0",
-    "@dreamer/storage": "npm:@jsr/dreamer__storage@^1.1.0",
+    "@dreamer/storage": "npm:@jsr/dreamer__storage@^1.2.0",
     "@dreamer/upload": "npm:@jsr/dreamer__upload@^2.0.2",
-    "@dreamer/view": "npm:@jsr/dreamer__view@^3.2.0",
+    "@dreamer/view": "npm:@jsr/dreamer__view@^3.2.1",
     "chart.js": "npm:chart.js@4.6.2",
     "prismjs": "npm:prismjs@1.30.0",
     "tailwind-merge": "npm:tailwind-merge@3.7.1",
@@ -113,7 +113,7 @@
   "devDependencies": {
     "@dreamer/test": "npm:@jsr/dreamer__test@^1.2.6",
     "happy-dom": "npm:happy-dom@21.0.4",
-    "tsx": "^4.23.16"
+    "tsx": "^4.23.18"
   },
   "engines": {
     "node": ">=22",

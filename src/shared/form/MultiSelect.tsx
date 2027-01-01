@@ -5,8 +5,10 @@
 import {
   createEffect,
   createSignal,
+  For,
   type JSXRenderable,
   onCleanup,
+  Show,
   useContext,
 } from "@dreamer/view";
 import {
@@ -432,6 +434,16 @@ function MultiSelectDropdownBranch(
     triggerChange(toggleSelectAllKeys(current, selectableValues));
   };
 
+  /** 搜索只增删选项节点。还在结果里的项保持原行，勾选仍由 class getter 更新。 */
+  const filteredOptions = () => {
+    const q = searchQuery.value.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((opt) =>
+      opt.label.toLowerCase().includes(q) ||
+      opt.value.toLowerCase().includes(q)
+    );
+  };
+
   return (
     <span
       ref={(el: HTMLElement | null) => {
@@ -657,24 +669,14 @@ function MultiSelectDropdownBranch(
               disabled && "pointer-events-none opacity-50",
             )}
           >
-            {() => {
-              const q = searchQuery.value.trim().toLowerCase();
-              const filtered = q
-                ? options.filter((opt) =>
-                  opt.label.toLowerCase().includes(q) ||
-                  opt.value.toLowerCase().includes(q)
-                )
-                : options;
-              if (filtered.length === 0) {
-                return (
-                  <div class="px-3 py-2 text-sm text-slate-400 dark:text-slate-500">
-                    {loading ? m.loading : m.noMatch}
-                  </div>
-                );
-              }
-              return filtered.map((opt) => (
+            <Show when={() => filteredOptions().length === 0}>
+              <div class="px-3 py-2 text-sm text-slate-400 dark:text-slate-500">
+                {loading ? m.loading : m.noMatch}
+              </div>
+            </Show>
+            <For each={filteredOptions} key={(opt) => opt.value}>
+              {(opt) => (
                 <div
-                  key={opt.value}
                   role="option"
                   aria-selected={() => (selected.read()).includes(opt.value)}
                   aria-disabled={opt.disabled}
@@ -754,8 +756,8 @@ function MultiSelectDropdownBranch(
                   </span>
                   <span class="flex-1">{opt.label}</span>
                 </div>
-              ));
-            }}
+              )}
+            </For>
           </div>
         </div>
       </div>

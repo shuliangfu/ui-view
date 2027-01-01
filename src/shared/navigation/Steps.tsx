@@ -6,7 +6,12 @@
  * 否则手写 JSX 只快照首帧，onChange 更新后步骤条不重渲。
  */
 
-import { type JSXRenderable, onCleanup, type Signal } from "@dreamer/view";
+import {
+  Index,
+  type JSXRenderable,
+  onCleanup,
+  type Signal,
+} from "@dreamer/view";
 import { readSignalValue, safeIsSignal } from "../safe-signal.ts";
 import { readContainerWidthPx } from "../container-width.ts";
 import { isHtmlElement } from "../dom-guards.ts";
@@ -179,7 +184,8 @@ export function Steps(props: StepsProps): JSXRenderable {
   );
 
   /**
-   * 外层直接返回稳定容器，只在子节点 `{() => ...}` 里读 current。
+   * 外层直接返回稳定容器。步骤按位置用 `Index` 复用，current 只进 class / aria getter。
+   * 每步直接返回 VNode，不包成 getter，避免 `data-view-dynamic` 插进 flex 子节点、水合后步骤向左靠拢。
    * 若整段 `return () =>` 作为组件返回值，current 更新会拆掉整棵步骤条再挂。
    */
   return (
@@ -195,57 +201,61 @@ export function Steps(props: StepsProps): JSXRenderable {
       role="list"
       aria-label={m.ariaLabel}
     >
-      {() => {
-        const currentVal = readStepsCurrent(props.current);
-        const items = props.items;
-        return items.map((item, index) => {
-          const status = getStatus(
-            index,
-            currentVal,
-            item.status,
-            items.length,
-          );
-          const isLast = index === items.length - 1;
-          const isFinish = status === "finish";
-          const isProcess = status === "process";
-          const isError = status === "error";
-
-          const iconCls = twMerge(
-            "w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium border-2 shrink-0",
-            // 已完成：与进行中同风格，绿色描边圆 + 绿色勾
-            isFinish &&
-              "border-green-500 bg-green-50 text-green-600 dark:border-green-400 dark:bg-slate-800 dark:text-green-400",
-            // process/error 使用不透明背景，避免垂直模式下上一步连接线从半透明图标中透出
-            isProcess &&
-              "border-blue-600 bg-blue-50 text-blue-600 dark:border-blue-400 dark:bg-slate-800 dark:text-blue-400",
-            isError &&
-              "border-red-500 bg-red-50 text-red-600 dark:border-red-400 dark:bg-slate-800 dark:text-red-400",
-            status === "wait" &&
-              "border-slate-300 bg-white text-slate-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-500",
-          );
-
-          const titleCls = twMerge(
-            "text-sm font-medium",
-            isProcess && "text-blue-600 dark:text-blue-400",
-            isFinish && "text-slate-700 dark:text-slate-300",
-            status === "wait" && "text-slate-500 dark:text-slate-400",
-            isError && "text-red-600 dark:text-red-400",
-          );
-
+      <Index each={() => props.items}>
+        {(item, index) => {
+          // 下标在建行时取一次。current 不能在这里读，否则切步会拆掉已有步骤。
+          const stepIndex = index();
+          const isLast = stepIndex === props.items.length - 1;
+          const status = () =>
+            getStatus(
+              stepIndex,
+              readStepsCurrent(props.current),
+              item.status,
+              props.items.length,
+            );
           const canClick = onChange != null;
-          /** 直接返回 VNode，不包成 getter，避免客户端为每个 step 插入 data-view-dynamic 包装导致 flex 直接子节点变化、水合后步骤向左靠拢 */
+          const iconCls = () => {
+            const s = status();
+            return twMerge(
+              "relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium border-2 shrink-0",
+              s === "finish" &&
+                "border-green-500 bg-green-50 text-green-600 dark:border-green-400 dark:bg-slate-800 dark:text-green-400",
+              s === "process" &&
+                "border-blue-600 bg-blue-50 text-blue-600 dark:border-blue-400 dark:bg-slate-800 dark:text-blue-400",
+              s === "error" &&
+                "border-red-500 bg-red-50 text-red-600 dark:border-red-400 dark:bg-slate-800 dark:text-red-400",
+              s === "wait" &&
+                "border-slate-300 bg-white text-slate-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-500",
+            );
+          };
+          const titleCls = () => {
+            const s = status();
+            return twMerge(
+              "text-sm font-medium",
+              s === "process" && "text-blue-600 dark:text-blue-400",
+              s === "finish" && "text-slate-700 dark:text-slate-300",
+              s === "wait" && "text-slate-500 dark:text-slate-400",
+              s === "error" && "text-red-600 dark:text-red-400",
+            );
+          };
+          const connectorCls = (base: string) => () =>
+            twMerge(
+              base,
+              status() === "finish"
+                ? "bg-green-500 dark:bg-green-400"
+                : "bg-slate-200 dark:bg-slate-600",
+            );
           return (
             <div
-              key={index}
               role="listitem"
-              aria-current={isProcess ? "step" : undefined}
+              aria-current={() => status() === "process" ? "step" : undefined}
               class={twMerge(
                 "flex",
                 "group-data-[steps-direction=horizontal]:flex-1 group-data-[steps-direction=horizontal]:flex-col group-data-[steps-direction=horizontal]:items-center group-data-[steps-direction=horizontal]:min-w-20",
                 "group-data-[steps-direction=vertical]:flex-row group-data-[steps-direction=vertical]:gap-3",
                 canClick && "cursor-pointer",
               )}
-              onClick={canClick ? () => onChange?.(index) : undefined}
+              onClick={canClick ? () => onChange?.(stepIndex) : undefined}
             >
               {/* 水平模式下固定图标列高度，使有无连接线时文字块都在同一水平线 */}
               <div
@@ -256,37 +266,26 @@ export function Steps(props: StepsProps): JSXRenderable {
                 )}
               >
                 {/* 图标压在连接线之上，避免线从圆点中间穿过可见 */}
-                <span
-                  class={twMerge(
-                    iconCls,
-                    "relative z-10",
-                  )}
-                >
-                  {isFinish
-                    ? (
-                      <IconCheck class="w-4 h-4 text-green-600 dark:text-green-400" />
-                    )
-                    : (
-                      index + 1
-                    )}
+                <span class={iconCls}>
+                  {() =>
+                    status() === "finish"
+                      ? (
+                        <IconCheck class="w-4 h-4 text-green-600 dark:text-green-400" />
+                      )
+                      : stepIndex + 1}
                 </span>
                 {!isLast && (
                   <div
-                    class={twMerge(
-                      /* 从本圆点中心拉到下一圆点中心（left:50% + width:100%），末步不再需要一段线 */
+                    class={connectorCls(
                       "pointer-events-none absolute top-4 left-1/2 z-0 hidden h-0.5 w-full -translate-y-1/2 group-data-[steps-direction=horizontal]:block",
-                      isFinish
-                        ? "bg-green-500 dark:bg-green-400"
-                        : "bg-slate-200 dark:bg-slate-600",
                     )}
                     aria-hidden
                   />
                 )}
                 {!isLast && (
                   <div
-                    class={twMerge(
+                    class={connectorCls(
                       "absolute left-4 top-8 z-0 hidden w-0.5 bg-slate-200 dark:bg-slate-600 group-data-[steps-direction=vertical]:block",
-                      isFinish && "bg-green-500 dark:bg-green-400",
                     )}
                     style={{ height: "calc(100% - 2rem)" }}
                     aria-hidden
@@ -311,8 +310,8 @@ export function Steps(props: StepsProps): JSXRenderable {
               </div>
             </div>
           );
-        });
-      }}
+        }}
+      </Index>
     </div>
   );
 }

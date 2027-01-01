@@ -35,12 +35,16 @@ describe("Accordion toggle", () => {
     );
     try {
       await flush();
-      expect(header(host, "1").getAttribute("aria-expanded")).toBe("true");
-      expect(header(host, "2").getAttribute("aria-expanded")).toBe("false");
-      header(host, "2").click();
+      const first = header(host, "1");
+      const second = header(host, "2");
+      expect(first.getAttribute("aria-expanded")).toBe("true");
+      expect(second.getAttribute("aria-expanded")).toBe("false");
+      second.click();
       await flush();
-      expect(header(host, "1").getAttribute("aria-expanded")).toBe("true");
-      expect(header(host, "2").getAttribute("aria-expanded")).toBe("true");
+      expect(header(host, "1")).toBe(first);
+      expect(header(host, "2")).toBe(second);
+      expect(first.getAttribute("aria-expanded")).toBe("true");
+      expect(second.getAttribute("aria-expanded")).toBe("true");
       header(host, "1").click();
       await flush();
       expect(header(host, "1").getAttribute("aria-expanded")).toBe("false");

@@ -6,9 +6,12 @@
  */
 
 import {
-  createRenderEffect,
+  createEffect,
+  createMemo,
+  For,
   type JSXRenderable,
   onCleanup,
+  Show,
 } from "@dreamer/view";
 import { createPortal } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
@@ -159,55 +162,57 @@ const placementContainerClasses: Record<NotificationPlacement, string> = {
 const NOTIFICATION_Z_INDEX = 2147483647;
 
 /**
- * 浮层 VNode：在 Portal getter 或 SSR 回退内读 `notificationList()`。
- * 不使用 `fixed inset-0` 全屏层，各 placement 独立 `fixed`，避免透明挡点击。
+ * 同一 placement 的通知。`key` 优先用业务 key，同 key 替换只重画这一条。
+ * 各组独立 `fixed`，不用全屏层，避免透明挡点击。
  */
-function renderNotificationOverlay(): JSXRenderable {
-  const list = notificationList();
-  if (list.length === 0) return null;
-  const byPlacement = new Map<NotificationPlacement, NotificationItem[]>();
-  for (const item of list) {
-    const p = item.placement ?? "top-right";
-    if (!byPlacement.has(p)) byPlacement.set(p, []);
-    byPlacement.get(p)!.push(item);
-  }
-  let attachLiveRegion = true;
+function NotificationPlacementList(props: {
+  placement: NotificationPlacement;
+}): JSXRenderable {
+  const placement = props.placement;
+  const items = () =>
+    notificationList().filter((item) =>
+      (item.placement ?? "top-right") === placement
+    );
+  const isBottom = placement === "bottom-right" ||
+    placement === "bottom-center" ||
+    placement === "bottom-left";
+  const placementStyle = isBottom
+    ? { top: "auto", bottom: "1rem", zIndex: NOTIFICATION_Z_INDEX }
+    : { top: "1rem", bottom: "auto", zIndex: NOTIFICATION_Z_INDEX };
+  return (
+    <Show when={() => items().length > 0}>
+      <div
+        class={twMerge(
+          "fixed flex flex-col gap-3 max-w-full pointer-events-none",
+          placementContainerClasses[placement],
+        )}
+        style={placementStyle}
+        aria-live="polite"
+      >
+        <div
+          class="flex flex-col gap-3 pointer-events-auto"
+          onClick={handleNotificationWrapClick as (e: Event) => void}
+        >
+          <For
+            each={items}
+            key={(item) =>
+              item.key != null && item.key !== "" ? item.key : item.id}
+          >
+            {(item) => <NotificationItemEl item={item} />}
+          </For>
+        </div>
+      </div>
+    </Show>
+  );
+}
+
+/** 外壳只建一次。列表变化由各组 `For` 订阅，不把整层 Portal 换掉。 */
+function NotificationStack(): JSXRenderable {
   return (
     <>
-      {PLACEMENTS.map((placement) => {
-        const items = byPlacement.get(placement) ?? [];
-        if (items.length === 0) return null;
-        const isBottom = placement === "bottom-right" ||
-          placement === "bottom-center" ||
-          placement === "bottom-left";
-        const placementStyle = isBottom
-          ? { top: "auto", bottom: "1rem", zIndex: NOTIFICATION_Z_INDEX }
-          : { top: "1rem", bottom: "auto", zIndex: NOTIFICATION_Z_INDEX };
-        const withLive = attachLiveRegion;
-        attachLiveRegion = false;
-        return (
-          <div
-            key={placement}
-            class={twMerge(
-              "fixed flex flex-col gap-3 max-w-full pointer-events-none",
-              placementContainerClasses[placement],
-            )}
-            style={placementStyle}
-            aria-live={withLive ? "polite" : undefined}
-          >
-            <div
-              class="flex flex-col gap-3 pointer-events-auto"
-              onClick={handleNotificationWrapClick as (e: Event) => void}
-            >
-              {items.map((item: NotificationItem) => (
-                <div key={item.id}>
-                  <NotificationItemEl item={item} />
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })}
+      {PLACEMENTS.map((placement) => (
+        <NotificationPlacementList placement={placement} />
+      ))}
     </>
   );
 }
@@ -217,13 +222,16 @@ function renderNotificationOverlay(): JSXRenderable {
  */
 export function NotificationContainer(): JSXRenderable {
   /**
-   * 仅在有待展示条目时创建 Portal，避免列表为空时 `body` 下残留空 `view-portal` 包装（与 Toast/Message 同向）。
+   * 只跟「有没有条目」走。追加或关掉其中一条时布尔值不变，Portal 不拆。
+   * 空列表不建 Portal，避免 `body` 下残留空 `view-portal`。
    */
-  createRenderEffect(() => {
+  const hasNotification = createMemo(() => notificationList().length > 0);
+  // 必须用 createEffect。createRenderEffect 在上游 memo 值未变时仍会重跑，
+  // 追加一条就会拆掉整层 Portal。
+  createEffect(() => {
     const host = getBrowserBodyPortalHost();
-    if (host == null) return;
-    if (notificationList().length === 0) return;
-    const root = createPortal(() => renderNotificationOverlay(), host);
+    if (host == null || !hasNotification()) return;
+    const root = createPortal(() => <NotificationStack />, host);
     onCleanup(() => {
       root.unmount();
     });
@@ -239,5 +247,5 @@ export function NotificationContainer(): JSXRenderable {
       />
     );
   }
-  return () => renderNotificationOverlay();
+  return () => (hasNotification() ? <NotificationStack /> : null);
 }

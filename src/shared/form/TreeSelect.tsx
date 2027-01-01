@@ -14,8 +14,10 @@ export type TreeSelectAppearance = "dropdown" | "native";
 import {
   createEffect,
   createSignal,
+  For,
   type JSXRenderable,
   onCleanup,
+  Show,
   useContext,
 } from "@dreamer/view";
 import {
@@ -388,6 +390,17 @@ function TreeSelectDropdownBranch(props: Omit<TreeSelectProps, "appearance">) {
     scheduleClosePanel();
   };
 
+  /** 搜索只增删选项节点。还在结果里的项保持原按钮。 */
+  const filteredFlat = () => {
+    const q = searchQuery.value.trim().toLowerCase();
+    if (!q) return flat;
+    return flat.filter((opt) =>
+      opt.fullPath.toLowerCase().includes(q) ||
+      opt.nodeLabel.toLowerCase().includes(q) ||
+      opt.value.toLowerCase().includes(q)
+    );
+  };
+
   return (
     <span
       ref={(el: HTMLElement | null) => {
@@ -557,26 +570,15 @@ function TreeSelectDropdownBranch(props: Omit<TreeSelectProps, "appearance">) {
           >
             {placeholder}
           </button>
-          {() => {
-            const q = searchQuery.value.trim().toLowerCase();
-            const filtered = q
-              ? flat.filter((opt) =>
-                opt.fullPath.toLowerCase().includes(q) ||
-                opt.nodeLabel.toLowerCase().includes(q) ||
-                opt.value.toLowerCase().includes(q)
-              )
-              : flat;
-            if (filtered.length === 0) {
-              return (
-                <div class="px-3 py-2 text-sm text-slate-400 dark:text-slate-500">
-                  {loading ? m.loading : m.noMatch}
-                </div>
-              );
-            }
-            return filtered.map((opt) => (
+          <Show when={() => filteredFlat().length === 0}>
+            <div class="px-3 py-2 text-sm text-slate-400 dark:text-slate-500">
+              {loading ? m.loading : m.noMatch}
+            </div>
+          </Show>
+          <For each={filteredFlat} key={(opt) => opt.value}>
+            {(opt) => (
               <button
                 type="button"
-                key={opt.value}
                 role="option"
                 aria-selected={() => (selected.read()) === opt.value}
                 aria-label={opt.fullPath}
@@ -598,8 +600,8 @@ function TreeSelectDropdownBranch(props: Omit<TreeSelectProps, "appearance">) {
               >
                 {opt.nodeLabel}
               </button>
-            ));
-          }}
+            )}
+          </For>
         </div>
       </div>
     </span>

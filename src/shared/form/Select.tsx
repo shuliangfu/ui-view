@@ -6,8 +6,10 @@
 import {
   createEffect,
   createSignal,
+  For,
   type JSXRenderable,
   onCleanup,
+  Show,
   useContext,
 } from "@dreamer/view";
 import {
@@ -290,6 +292,16 @@ function SelectDropdownBranch(props: SelectProps) {
     scheduleClosePanel();
   };
 
+  /** 搜索只增删选项节点。还在结果里的项保持原按钮，选中态仍由 class getter 更新。 */
+  const filteredOptions = () => {
+    const q = searchQuery.value.trim().toLowerCase();
+    if (!q) return resolvedOptions;
+    return resolvedOptions.filter((opt) =>
+      opt.label.toLowerCase().includes(q) ||
+      opt.value.toLowerCase().includes(q)
+    );
+  };
+
   return (
     <span
       ref={(el: HTMLElement | null) => {
@@ -463,24 +475,14 @@ function SelectDropdownBranch(props: SelectProps) {
               {placeholder}
             </button>
           )}
-          {() => {
-            const q = searchQuery.value.trim().toLowerCase();
-            const filtered = q
-              ? resolvedOptions.filter((opt) =>
-                opt.label.toLowerCase().includes(q) ||
-                opt.value.toLowerCase().includes(q)
-              )
-              : resolvedOptions;
-            if (filtered.length === 0) {
-              return (
-                <div class="px-3 py-2 text-sm text-slate-400 dark:text-slate-500">
-                  {loading ? m.loading : m.noMatch}
-                </div>
-              );
-            }
-            return filtered.map((opt) => (
+          <Show when={() => filteredOptions().length === 0}>
+            <div class="px-3 py-2 text-sm text-slate-400 dark:text-slate-500">
+              {loading ? m.loading : m.noMatch}
+            </div>
+          </Show>
+          <For each={filteredOptions} key={(opt) => opt.value}>
+            {(opt) => (
               <button
-                key={opt.value}
                 type="button"
                 role="option"
                 aria-selected={() => selected.read() === opt.value}
@@ -504,8 +506,8 @@ function SelectDropdownBranch(props: SelectProps) {
               >
                 {opt.label}
               </button>
-            ));
-          }}
+            )}
+          </For>
         </div>
       </div>
     </span>

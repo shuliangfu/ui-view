@@ -6,9 +6,12 @@
  */
 
 import {
-  createRenderEffect,
+  createEffect,
+  createMemo,
+  For,
   type JSXRenderable,
   onCleanup,
+  Show,
 } from "@dreamer/view";
 import { createPortal } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
@@ -89,67 +92,64 @@ export interface MessageContainerProps {
 }
 
 /**
- * 浮层 VNode：在 Portal getter 或 SSR 回退内读 `messageList()` 以订阅列表。
+ * 同一 placement 的条目。`For` 按 id 复用已有节点，新提示只插在后面。
  */
-function renderMessageOverlay(
-  messages: MessageMessages = defaultMessageMessages,
-): JSXRenderable {
-  const list = messageList();
-  if (list.length === 0) return null;
-  const byPlacement = new Map<MessagePlacement, MessageItem[]>();
-  for (const item of list) {
-    const p = item.placement ?? "top";
-    if (!byPlacement.has(p)) byPlacement.set(p, []);
-    byPlacement.get(p)!.push(item);
-  }
+function MessagePlacementList(props: {
+  placement: MessagePlacement;
+}): JSXRenderable {
+  const placement = props.placement;
+  const items = () =>
+    messageList().filter((item) => (item.placement ?? "top") === placement);
+  const isCenter = placement === "center";
+  const placementStyle = isCenter
+    ? {
+      top: "50%",
+      left: "50%",
+      right: "auto",
+      bottom: "auto",
+      transform: "translate(-50%, -50%)",
+      width: "max-content",
+      maxWidth: "24rem",
+      margin: 0,
+    }
+    : {
+      top: "3rem",
+      bottom: "auto",
+      left: 0,
+      right: 0,
+      marginLeft: "auto",
+      marginRight: "auto",
+      width: "max-content",
+      maxWidth: "24rem",
+    };
+  return (
+    <Show when={() => items().length > 0}>
+      <div
+        class="absolute flex flex-col gap-2 px-4 pointer-events-none items-center"
+        style={placementStyle}
+      >
+        <div class="flex flex-col gap-2 items-center min-w-0 pointer-events-auto">
+          <For each={items} key={(item) => item.id}>
+            {(item) => <MessageItemEl item={item} />}
+          </For>
+        </div>
+      </div>
+    </Show>
+  );
+}
+
+/** 外壳只建一次。列表变化由各组 `For` 订阅，不把整层 Portal 换掉。 */
+function MessageStack(props: { label: string }): JSXRenderable {
   return (
     <div
       class="fixed inset-0 pointer-events-none flex flex-col"
       style={{ zIndex: MESSAGE_Z_INDEX }}
       aria-live="polite"
-      aria-label={messages.liveRegion}
+      aria-label={props.label}
     >
-      {MESSAGE_PLACEMENTS.map((placement) => {
-        const items = byPlacement.get(placement) ?? [];
-        if (items.length === 0) return null;
-        const isCenter = placement === "center";
-        const placementStyle = isCenter
-          ? {
-            top: "50%",
-            left: "50%",
-            right: "auto",
-            bottom: "auto",
-            transform: "translate(-50%, -50%)",
-            width: "max-content",
-            maxWidth: "24rem",
-            margin: 0,
-          }
-          : {
-            top: "3rem",
-            bottom: "auto",
-            left: 0,
-            right: 0,
-            marginLeft: "auto",
-            marginRight: "auto",
-            width: "max-content",
-            maxWidth: "24rem",
-          };
-        return (
-          <div
-            key={placement}
-            class="absolute flex flex-col gap-2 px-4 pointer-events-none items-center"
-            style={placementStyle}
-          >
-            <div class="flex flex-col gap-2 items-center min-w-0 pointer-events-auto">
-              {items.map((item) => (
-                <div key={item.id}>
-                  <MessageItemEl item={item} />
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })}
+      {MESSAGE_PLACEMENTS.map((placement) => (
+        <MessagePlacementList placement={placement} />
+      ))}
     </div>
   );
 }
@@ -165,13 +165,19 @@ export function MessageContainer(
     ...(props.messages ?? {}),
   };
   /**
-   * 仅在有待展示条目时创建 Portal，避免列表为空时 `body` 下残留空 `view-portal` 包装（与 Toast 同向）。
+   * 只跟「有没有条目」走。追加或关掉其中一条时布尔值不变，Portal 不拆。
+   * 空列表不建 Portal，避免 `body` 下残留空 `view-portal`。
    */
-  createRenderEffect(() => {
+  const hasMessage = createMemo(() => messageList().length > 0);
+  // 必须用 createEffect。createRenderEffect 在上游 memo 值未变时仍会重跑，
+  // 追加一条就会拆掉整层 Portal。
+  createEffect(() => {
     const host = getBrowserBodyPortalHost();
-    if (host == null) return;
-    if (messageList().length === 0) return;
-    const root = createPortal(() => renderMessageOverlay(m), host);
+    if (host == null || !hasMessage()) return;
+    const root = createPortal(
+      () => <MessageStack label={m.liveRegion} />,
+      host,
+    );
     onCleanup(() => {
       root.unmount();
     });
@@ -187,5 +193,5 @@ export function MessageContainer(
       />
     );
   }
-  return () => renderMessageOverlay(m);
+  return () => (hasMessage() ? <MessageStack label={m.liveRegion} /> : null);
 }

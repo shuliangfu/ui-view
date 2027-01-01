@@ -4,7 +4,7 @@
  * 内部维护 fallback state，保证点击展开/收起在受控/非受控下均生效。
  */
 
-import { createSignal } from "@dreamer/view";
+import { createSignal, For } from "@dreamer/view";
 import type { JSXRenderable } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
@@ -132,7 +132,8 @@ export function Collapse(props: CollapseProps): JSXRenderable {
   };
 
   /**
-   * 外层直接返回容器 div，仅在**子节点**上用 `{() => ...}` 读 `getActiveKeys()`。
+   * 外层直接返回容器 div。列表用 `For` 保住每一项节点。
+   * 展开态只写在 class / aria 的 getter 里，点开一项不会拆掉其它项，箭头旋转才能播完。
    * 若整段 `return () => { ... }` 作为组件返回值，会与挂载本组件的 `insert` 的 effect
    * 处于同一层同步展平链中：该 effect 会订阅 `internalKeysRef`，重跑时再次执行
    * `Collapse(props)`，`createSignal` 被重复创建，展开态永远回到初值（表现为点不开）。
@@ -148,16 +149,13 @@ export function Collapse(props: CollapseProps): JSXRenderable {
         className,
       )}
     >
-      {() => {
-        const activeSet = new Set(getActiveKeys());
-        return items.map((item) => {
-          const isActive = activeSet.has(item.key);
+      <For each={() => items} key={(item) => item.key}>
+        {(item) => {
+          const active = () => getActiveKeys().includes(item.key);
           const showArrow = item.showArrow ?? showArrowProp;
           const disabled = item.disabled ?? false;
-
           return (
             <div
-              key={item.key}
               class={twMerge(
                 bordered &&
                   "border-b border-slate-200 dark:border-slate-600 last:border-b-0",
@@ -175,16 +173,17 @@ export function Collapse(props: CollapseProps): JSXRenderable {
                 )}
                 disabled={disabled}
                 onClick={() => !disabled && toggle(item.key)}
-                aria-expanded={isActive}
+                aria-expanded={() => active()}
               >
                 <span class="min-w-0 truncate">{item.header}</span>
-                {(showArrow && (expandIcon != null || true)) && (
+                {showArrow && (
                   <span
-                    class={twMerge(
-                      "shrink-0 transition-transform motion-reduce:transition-none flex items-center justify-center",
-                      expandIconSizeClasses[size],
-                      isActive && "rotate-180",
-                    )}
+                    class={() =>
+                      twMerge(
+                        "shrink-0 transition-transform motion-reduce:transition-none flex items-center justify-center",
+                        expandIconSizeClasses[size],
+                        active() && "rotate-180",
+                      )}
                   >
                     {expandIcon != null
                       ? expandIcon
@@ -193,20 +192,21 @@ export function Collapse(props: CollapseProps): JSXRenderable {
                 )}
               </button>
               <div
-                class={twMerge(
-                  "overflow-hidden border-t border-slate-100 dark:border-slate-700",
-                  !isActive && "hidden",
-                  sizeClasses[size],
-                  contentClass,
-                )}
-                aria-hidden={!isActive}
+                class={() =>
+                  twMerge(
+                    "overflow-hidden border-t border-slate-100 dark:border-slate-700",
+                    !active() && "hidden",
+                    sizeClasses[size],
+                    contentClass,
+                  )}
+                aria-hidden={() => !active()}
               >
                 {item.children}
               </div>
             </div>
           );
-        });
-      }}
+        }}
+      </For>
     </div>
   );
 }
