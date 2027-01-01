@@ -28,7 +28,7 @@ jobs:
           ubuntu-24.04,
           macos-latest,
           windows-latest,
-        ] # pin 24.04: ubuntu-latest is 26.04; Playwright 1.59.1 has no chromium for ubuntu26.04
+        ] # pin 24.04: ubuntu-latest is 26.04; Playwright 1.66.0 has no chromium for ubuntu26.04
     runs-on: ${{ matrix.os }}
     # docs-browser on macOS Deno regularly approaches ~2h; match Node headroom
     timeout-minutes: 240
@@ -57,13 +57,18 @@ jobs:
         continue-on-error: true
         run: deno cache src/mod.ts plugin.ts
 
+      # @dreamer/test launches Playwright 1.66.0 (Chromium 1259). npx sees that
+      # package in the Deno tree, then runs node_modules/.bin/playwright, which
+      # Deno links to 1.59.1 (Chromium 1217). Call the locked 1.66.0 CLI.
       - name: Install Playwright Chromium (Linux + system deps)
         if: runner.os == 'Linux'
-        run: npx -y playwright@1.66.0 install --with-deps chromium
+        shell: bash
+        run: node node_modules/.deno/playwright@1.66.0/node_modules/playwright/cli.js install --with-deps chromium
 
       - name: Install Playwright Chromium
         if: runner.os != 'Linux'
-        run: npx -y playwright@1.66.0 install chromium
+        shell: bash
+        run: node node_modules/.deno/playwright@1.66.0/node_modules/playwright/cli.js install chromium
 
       - name: Check
         run: deno check src/ plugin.ts
