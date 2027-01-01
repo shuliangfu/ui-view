@@ -52,8 +52,15 @@ async function pairs(g: Locator) {
           "flex-start",
         )
           .replaceAll("flow-end", "flex-end"),
+        // Tailwind 用 padding-block / padding-inline。视口刚改成 390 时，
+        // 屏外格子的物理 padding 会暂时是空字符串，逻辑属性仍是所用值。
         labelPad: lc
-          ? [lc.paddingTop, lc.paddingRight, lc.paddingBottom, lc.paddingLeft]
+          ? [
+            lc.paddingTop || lc.paddingBlockStart,
+            lc.paddingRight || lc.paddingInlineEnd,
+            lc.paddingBottom || lc.paddingBlockEnd,
+            lc.paddingLeft || lc.paddingInlineStart,
+          ]
           : [],
         font: lc?.fontSize ?? "",
       };
@@ -343,8 +350,18 @@ describe("Descriptions physical written", () => {
         ]);
         expect(sm[0].labelPad).toEqual(["8px", "12px", "8px", "12px"]);
         expect(sm[0].font).toBe("14px");
-        const md = await pairs(grid(docsDemo(p, "标题 + 列数 + 边框")));
-        expect(md[0].labelPad).toEqual(["10px", "16px", "10px", "16px"]);
+        const mdGrid = grid(docsDemo(p, "标题 + 列数 + 边框"));
+        await mdGrid.scrollIntoViewIfNeeded();
+        await eventually(async () => {
+          const pad = (await pairs(mdGrid))[0]?.labelPad ?? [];
+          return pad.length === 4 && pad.every((part) => part.length > 0);
+        });
+        expect((await pairs(mdGrid))[0].labelPad).toEqual([
+          "10px",
+          "16px",
+          "10px",
+          "16px",
+        ]);
       },
       DOCS_BROWSER_CONFIG,
     );
