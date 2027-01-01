@@ -1,6 +1,14 @@
 import { describe, expect, it } from "@dreamer/test";
 import { DOCS_BROWSER_CONFIG } from "../helpers.ts";
-import { attr, open, pickerText, section, value, visible } from "./driver.ts";
+import {
+  attr,
+  open,
+  pickerText,
+  section,
+  value,
+  visible,
+  yearCell,
+} from "./driver.ts";
 import type { Locator } from "npm:playwright@1.59.1";
 function day(dialog: Locator, n: number): Locator {
   return dialog.locator("[data-ui-calendar-in-month]").filter({
@@ -113,8 +121,7 @@ describe("DatePicker physical", () => {
     const dialog = page.getByRole("dialog", { name: "选择日期", exact: true });
     const year = Number(await pickerText(triggers.nth(0)));
     await triggers.nth(0).click();
-    await dialog.getByRole("gridcell", { name: String(year + 1), exact: true })
-      .click();
+    await (await yearCell(dialog, year + 1)).click();
     await dialog.getByRole("button", { name: "确定", exact: true }).click();
     expect(await pickerText(triggers.nth(0))).toBe(String(year + 1));
     const ymYear = (await pickerText(triggers.nth(1))).slice(0, 4);

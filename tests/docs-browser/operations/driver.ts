@@ -79,3 +79,25 @@ export async function pickerText(trigger: Locator): Promise<string> {
   const label = trigger.locator("[data-ui-picker-placeholder] + span");
   return ((await label.textContent()) ?? "").trim();
 }
+
+/**
+ * 年宫格每页 12 年。目标年不在当前页时翻到上一组或下一组。
+ * 2027 打开的是 2016–2027，2028 在下一页。
+ */
+export async function yearCell(panel: Locator, year: number): Promise<Locator> {
+  const name = String(year);
+  const cell = panel.getByRole("gridcell", { name, exact: true });
+  const grid = panel.getByRole("gridcell");
+  await grid.first().waitFor({ state: "visible" });
+  for (let step = 0; step < 6 && (await cell.count()) === 0; step++) {
+    const first = Number((await grid.first().textContent())?.trim());
+    const label = Number.isFinite(first) && year < first
+      ? "上一组年份"
+      : "下一组年份";
+    const before = await grid.first().textContent();
+    await panel.getByRole("button", { name: label, exact: true }).click();
+    await eventually(async () => (await grid.first().textContent()) !== before);
+  }
+  await cell.waitFor({ state: "visible" });
+  return cell;
+}

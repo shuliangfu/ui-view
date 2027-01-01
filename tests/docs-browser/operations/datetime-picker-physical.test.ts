@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@dreamer/test";
 import type { Locator } from "npm:playwright@1.59.1";
 import { DOCS_BROWSER_CONFIG } from "../helpers.ts";
-import { attr, open, section, value, visible } from "./driver.ts";
+import { attr, open, section, value, visible, yearCell } from "./driver.ts";
 import { pickTime } from "./time-driver.ts";
 const day = (panel: Locator, n: number) =>
   panel.locator("[data-ui-calendar-in-month]").filter({
@@ -75,8 +75,7 @@ describe("DateTimePicker physical", () => {
       const year = Number((await inputs.nth(1).inputValue()).slice(0, 4));
       await buttons.nth(1).click();
       panel = page.getByRole("dialog");
-      await panel.getByRole("gridcell", { name: String(year + 1), exact: true })
-        .click();
+      await (await yearCell(panel, year + 1)).click();
       expect(await panel.locator("[data-ui-calendar-day]").count()).toBe(0);
       await pickTime(panel, { hour: 7, minute: 35 });
       await panel.getByRole("button", { name: "确定", exact: true }).click();
@@ -108,19 +107,11 @@ describe("DateTimePicker physical", () => {
       await panel.getByRole("button", { name: "选择年份", exact: true })
         .click();
       expect(await panel.getByRole("gridcell").count()).toBe(12);
-      expect(
-        await panel.getByRole("gridcell", {
-          name: String(Number(year) - 1),
-          exact: true,
-        }).isDisabled(),
-      ).toBe(true);
-      expect(
-        await panel.getByRole("gridcell", {
-          name: String(Number(year) + 1),
-          exact: true,
-        }).isDisabled(),
-      ).toBe(true);
-      await panel.getByRole("gridcell", { name: year, exact: true }).click();
+      expect(await (await yearCell(panel, Number(year) - 1)).isDisabled())
+        .toBe(true);
+      expect(await (await yearCell(panel, Number(year) + 1)).isDisabled())
+        .toBe(true);
+      await (await yearCell(panel, Number(year))).click();
       await panel.getByRole("gridcell").first().click();
       await day(panel, 15).click();
       await pickTime(panel, { hour: 10, minute: 20 });
