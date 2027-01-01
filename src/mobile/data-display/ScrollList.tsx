@@ -3,14 +3,17 @@
  * 内层为 {@link ../../shared/data-display/List.tsx}，外包 {@link ../feedback/PullRefresh.tsx}；
  * 底部加载区通过 `List` 的 `loadMore` 插在列表体之后，再经 `IntersectionObserver` 监听占位触发 `onLoadMore`。
  *
- * **滚动回顶**：除布局重算外，须保证 `PullRefresh` 滚动根与底部哨兵的 **`ref` 回调引用跨渲染稳定**；
- * 且 `rootHolder`、门闩等须挂在 **Owner→Runtime 单例** 上，避免组件函数每重跑一次就丢 `rootHolder.el`、IO 永远不连。
- * 子树变高时仍用「加载前快照」、`createEffect`+微任务、`MutationObserver` 与多相位 `rAF`/`setTimeout` 纠偏。
+ * **滚动保持**：上拉只在列表底部追加。滚动根和它的子节点都关掉 `overflow-anchor`，
+ * 浏览器就不会为了咬住底部哨兵把 `scrollTop` 往下推，当前屏保持不动，新行留在视口下面。
+ * 若插入这一帧偏移仍被改掉，只在绘制前按追加前的 `scrollTop` 写回一次，绘制之后不再拉。
+ *
+ * **滚动根引用**：`PullRefresh` 滚动根与底部哨兵的 **`ref` 回调须跨渲染稳定**；
+ * `rootHolder`、门闩等挂在 **Owner→Runtime 单例** 上，避免组件函数重跑后丢掉滚动根、IO 永远不连。
  *
  * **加载更多**：默认可滚时须在滚动根上产生过 `scroll` 才允许触发；若 **`scrollHeight` 不超出视口**
  * （用户无法产生 `scroll`），则视为「已在底部」，在 IO 就绪与每次 `loadMoreLoading` 结束后再放宽门闩。
  * `IntersectionObserver` 默认 **`rootMargin` 为 0**；`scroll` 仅在**近底**时顺带 `tryEmit` 且仅近底时解锁 `consumed`。
- * 分页纠偏写 `scrollTop` 后会强制 `consumed` 并延长抑制，避免纠偏触发的 `scroll` 与加载结束 effect 叠成连刷。
+ * 本帧若写回 `scrollTop`，会强制 `consumed` 并短暂抑制解锁，避免这次程序化 `scroll` 立刻再要一页。
  */
 
 import {
@@ -152,11 +155,17 @@ type ScrollListRuntime = {
   scrollMetrics: { lastTop: number; lastH: number; lastCh: number };
   detachScrollListener: (() => void) | null;
   lastSeenItemCount: number;
-  restoreGuardUntil: number;
-  restoreBaseline: { top: number; h: number; ch: number } | null;
-  /** 程序化纠偏写 `scrollTop` 期间为 true，避免把这次 scroll 当成用户回顶而撤销基线 */
+  /**
+   * 本帧追加要守住的 `scrollTop`。只活到这次绘制前后：
+   * 微任务 / rAF 处理插入时被清零，`ResizeObserver` 处理布局阶段的锚定，随后丢弃。
+   */
+  appendPin: { top: number; gen: number } | null;
+  appendPinGen: number;
+  /** 滚轮或触摸滚动的意图截止时间；此时间内销子改跟用户的新偏移 */
+  userScrollIntentUntil: number;
+  /** 程序化写 `scrollTop` 期间为 true，避免这次 `scroll` 覆盖 `lastTop` */
   applyingRestore: boolean;
-  disconnectMutationObserver: (() => void) | null;
+  disconnectResizeObserver: (() => void) | null;
   loadMoreLayoutSnapshot: { top: number; h: number; ch: number } | null;
   wasLoadMoreLoading: boolean;
   /** `onLoadMore` 尚未结束时为 true，防 IO/scroll/raf 同帧重入 */
@@ -206,10 +215,11 @@ function acquireScrollListRuntime(owner: Owner): ScrollListRuntime {
     scrollMetrics: { lastTop: 0, lastH: 0, lastCh: 0 },
     detachScrollListener: null,
     lastSeenItemCount: 0,
-    restoreGuardUntil: 0,
-    restoreBaseline: null,
+    appendPin: null,
+    appendPinGen: 0,
+    userScrollIntentUntil: 0,
     applyingRestore: false,
-    disconnectMutationObserver: null,
+    disconnectResizeObserver: null,
     loadMoreLayoutSnapshot: null,
     wasLoadMoreLoading: false,
     loadMoreEmitBusy: false,
@@ -355,34 +365,22 @@ function bindLoadMoreObserver(
 }
 
 /**
- * 列表变高（分页尾部追加）后计算应恢复的 `scrollTop`。
- * **策略**：始终沿用加载前记录的 `scrollTop`，仅夹到新的合法区间 `[0, maxScrollTop]`。
- * 不在「贴底触发加载」时改用「保距底」把视口推到新 `max`：那样会把刚追加的整页顶进视口（例如首屏与每页均为 10 条时底行会跳到新页最后一条），
- * 且新 `scrollTop === max` 会让尾哨仍与根相交，叠 `takeRecords` / `scroll` 易连刷到 `hasMore` 结束。
+ * 把追加前的 `scrollTop` 夹进当前可滚区间。
+ * 只沿用原偏移，不改成「贴住新底部」：贴底会把刚追加的整页推进视口。
  *
  * @param el - 当前滚动容器
- * @param prevTop - 变高前的 `scrollTop`
- * @param prevH - 变高前的 `scrollHeight`（用于把 `prevTop` 规范到旧 max 内，防脏值）
- * @param prevCh - 变高前的 `clientHeight`
- * @returns 目标 `scrollTop`（已夹在合法范围内）
+ * @param prevTop - 追加前的 `scrollTop`
+ * @returns 目标偏移；布局尺寸尚未就绪时返回 `null`（不要写成 0）
  */
-function computeRestoreScrollTop(
+function clampAppendScrollTop(
   el: HTMLDivElement,
   prevTop: number,
-  prevH: number,
-  prevCh: number,
-): number {
-  const nh = el.scrollHeight;
+): number | null {
   const ch = el.clientHeight;
+  const nh = el.scrollHeight;
+  if (ch <= 0 || nh <= 0) return null;
   const maxT = Math.max(0, nh - ch);
-  const prevTopClamped = Math.max(0, prevTop);
-  if (prevH <= 0 || prevCh <= 0) {
-    return Math.min(prevTopClamped, maxT);
-  }
-  const maxTOld = Math.max(0, prevH - prevCh);
-  const prevTopInRange = Math.min(prevTopClamped, maxTOld);
-  /** 追加在下方：保持原滚动偏移（不超过新内容高度带来的新 max） */
-  return Math.max(0, Math.min(prevTopInRange, maxT));
+  return Math.max(0, Math.min(Math.max(0, prevTop), maxT));
 }
 
 /**
@@ -478,7 +476,7 @@ export function ScrollList(props: ScrollListProps): JSXRenderable {
       h: root.scrollHeight,
       ch: root.clientHeight,
     };
-    /** 须盖住 {@link beginAppendScrollRestore} 的纠偏窗口（约 720ms），避免程序化 scroll 反复解锁闩导致连载 */
+    /** 盖住本帧写回 `scrollTop` 触发的 `scroll`，避免解锁闩后立刻再要一页 */
     rt.suppressClearConsumedUntilMs = Date.now() + 760;
     rt.loadMoreConsumedUntilScroll = true;
     rt.scrollHeightAtEmit = root.scrollHeight;
@@ -527,8 +525,8 @@ export function ScrollList(props: ScrollListProps): JSXRenderable {
     rt.disconnectIo = null;
     rt.detachScrollListener?.();
     rt.detachScrollListener = null;
-    rt.disconnectMutationObserver?.();
-    rt.disconnectMutationObserver = null;
+    rt.disconnectResizeObserver?.();
+    rt.disconnectResizeObserver = null;
   });
 
   /**
@@ -608,135 +606,118 @@ export function ScrollList(props: ScrollListProps): JSXRenderable {
   });
 
   /**
-   * 按 {@link restoreBaseline} 与当前 DOM 尺寸写回 `scrollTop`（在守卫窗口内可多次调用）。
+   * 绘制前把滚动偏移写回追加前的位置。尺寸还没布局出来时不写，避免把偏移打成 0。
    *
    * @returns `void`
    */
-  const tryScrollRepairAfterAppend = () => {
-    const el = rt.rootHolder.el;
-    const base = rt.restoreBaseline;
-    if (!el || !base || base.top < 8 || base.h <= 0 || base.ch <= 0) return;
-    if (rt.restoreGuardUntil > 0 && Date.now() > rt.restoreGuardUntil) {
-      rt.restoreBaseline = null;
-      rt.restoreGuardUntil = 0;
-      return;
+  const applyAppendPin = () => {
+    const pin = rt.appendPin;
+    const node = rt.rootHolder.el;
+    if (!pin || !node) return;
+    const target = clampAppendScrollTop(node, pin.top);
+    if (target == null) return;
+    if (Math.abs(node.scrollTop - target) < 1) return;
+    rt.applyingRestore = true;
+    try {
+      node.scrollTop = target;
+    } finally {
+      rt.applyingRestore = false;
     }
-    const target = computeRestoreScrollTop(el, base.top, base.h, base.ch);
-    const st = el.scrollTop;
-    const ch = el.clientHeight;
-    if (
-      st < 6 ||
-      (base.top > 24 && Math.abs(st - target) > Math.max(20, ch * 0.15))
-    ) {
-      rt.applyingRestore = true;
-      try {
-        el.scrollTop = target;
-      } finally {
-        rt.applyingRestore = false;
-      }
-      /**
-       * 纠偏写入的 `scrollTop` 会派发 `scroll`，若此时把 `loadMoreConsumedUntilScroll` 清掉，
-       * 用户仍贴在底部 + `reconnect` 的 `takeRecords` 会立刻再发一页，出现「第二次随便拉一点就刷完」。
-       * 故在程序化滚动后强制「须再次满足近底意图」并延长抑制窗口。
-       */
-      rt.loadMoreConsumedUntilScroll = true;
-      rt.suppressClearConsumedUntilMs = Math.max(
-        rt.suppressClearConsumedUntilMs,
-        Date.now() + 1100,
-      );
-      rt.scrollMetrics.lastTop = el.scrollTop;
-      rt.scrollMetrics.lastH = el.scrollHeight;
-      rt.scrollMetrics.lastCh = el.clientHeight;
-    }
+    /**
+     * 写回会派发 `scroll`。此时若清掉 `loadMoreConsumedUntilScroll`，
+     * 哨兵仍相交时会立刻再要一页。
+     */
+    rt.loadMoreConsumedUntilScroll = true;
+    rt.suppressClearConsumedUntilMs = Math.max(
+      rt.suppressClearConsumedUntilMs,
+      Date.now() + 760,
+    );
+    rt.scrollMetrics.lastTop = node.scrollTop;
+    rt.scrollMetrics.lastH = node.scrollHeight;
+    rt.scrollMetrics.lastCh = node.clientHeight;
   };
 
   /**
-   * 条数刚增加时：写入恢复基线并多相位调度 {@link tryScrollRepairAfterAppend}（微任务 / rAF / setTimeout）。
+   * 记下追加前的偏移，并在本帧绘制前写回。`setTimeout(0)` 只负责丢掉销子，不再改 `scrollTop`。
    *
+   * @param top - 追加前的 `scrollTop`
    * @returns `void`
    */
-  const beginAppendScrollRestore = () => {
-    const snap = rt.loadMoreLayoutSnapshot;
-    const prevTopRaw = Math.max(rt.scrollMetrics.lastTop, snap?.top ?? 0);
-    const prevH = snap != null && snap.h > 0 ? snap.h : rt.scrollMetrics.lastH;
-    const prevCh = snap != null && snap.ch > 0
-      ? snap.ch
-      : rt.scrollMetrics.lastCh;
-    if (prevH <= 0 || prevCh <= 0) return;
-    /**
-     * 任意行数增加都可走纠偏：目标仅为「保持加载前 `scrollTop`」（见 {@link computeRestoreScrollTop}），
-     * 不再要求「必须先近底」才建基线，否则首屏中段追加时无法从异常 `scrollTop` 拉回。
-     */
-    rt.restoreBaseline = { top: prevTopRaw, h: prevH, ch: prevCh };
-    rt.restoreGuardUntil = Date.now() + 720;
-    /**
-     * 多次尝试：子列表 `For` 插入可能晚于本轮任务，仅靠一次 `queueMicrotask` 不够。
-     *
-     * @returns `void`
-     */
-    const run = () => tryScrollRepairAfterAppend();
+  const armAppendPin = (top: number) => {
+    const gen = rt.appendPinGen + 1;
+    rt.appendPinGen = gen;
+    rt.appendPin = { top: Math.max(0, top), gen };
     queueMicrotask(() => {
-      run();
-      scheduleAnimationFrame(run);
-      scheduleAnimationFrame(() => scheduleAnimationFrame(run));
-      const to =
-        (globalThis as typeof globalThis & { setTimeout?: typeof setTimeout })
-          .setTimeout;
-      if (typeof to === "function") {
-        to.call(globalThis, run, 0);
-        to.call(globalThis, run, 48);
-      }
+      applyAppendPin();
+      scheduleAnimationFrame(applyAppendPin);
     });
+    const to =
+      (globalThis as typeof globalThis & { setTimeout?: typeof setTimeout })
+        .setTimeout;
+    if (typeof to === "function") {
+      to.call(globalThis, () => {
+        if (rt.appendPin?.gen === gen) rt.appendPin = null;
+      }, 0);
+    }
   };
 
   /**
-   * 条数在浏览器侧变多：`createEffect` + `queueMicrotask` 晚于本轮同步布局，再叠 MO 防后续插入打回顶。
+   * 行数变多时，在 `For` 插入之前（本 effect 先于列表 effect 入队）读当前 `scrollTop`。
+   * 若这一拍滚动根已被打回顶部，改用仍保留的 `lastTop` / 加载快照。
    *
    * @returns `void`
    */
   createEffect(() => {
     void itemCount();
     void loadingMore();
+    const el = rt.rootHolder.el;
+    const now = itemCount();
+    const prev = rt.lastSeenItemCount;
+    const live = el ? el.scrollTop : 0;
+    const saved = Math.max(
+      rt.scrollMetrics.lastTop,
+      rt.loadMoreLayoutSnapshot?.top ?? 0,
+    );
+    const pinTop = live >= 1 ? live : saved;
+    const shouldPin = el != null && now > prev && prev > 0;
     queueMicrotask(() => {
-      const el = rt.rootHolder.el;
-      const now = itemCount();
-      const prev = rt.lastSeenItemCount;
-      if (!el) {
-        rt.lastSeenItemCount = now;
+      const countNow = itemCount();
+      const countPrev = rt.lastSeenItemCount;
+      if (!rt.rootHolder.el) {
+        rt.lastSeenItemCount = countNow;
         return;
       }
-      if (now > prev && prev > 0) {
-        beginAppendScrollRestore();
+      if (shouldPin && countNow > countPrev && countPrev > 0) {
+        armAppendPin(pinTop);
       }
-      rt.lastSeenItemCount = now;
+      rt.lastSeenItemCount = countNow;
     });
   });
 
   /**
-   * 在滚动根上监听子树变更：仅在 {@link restoreGuardUntil} 窗口内触发 {@link tryScrollRepairAfterAppend}。
+   * 内容变高发生在布局阶段，晚于 rAF。观察内容盒，在绘制前再写回一次。
    *
    * @param el - 内层滚动容器
    * @returns 断开观察的函数
    */
-  const attachAppendMutationGuard = (el: HTMLDivElement): () => void => {
-    if (typeof MutationObserver === "undefined") {
-      return () => {};
-    }
-    let rafPending = false;
-    const mo = new MutationObserver(() => {
-      if (rt.restoreGuardUntil <= 0 || Date.now() > rt.restoreGuardUntil) {
-        return;
-      }
-      if (rafPending) return;
-      rafPending = true;
-      scheduleAnimationFrame(() => {
-        rafPending = false;
-        tryScrollRepairAfterAppend();
+  const attachAppendResizeGuard = (el: HTMLDivElement): () => void => {
+    if (typeof ResizeObserver === "undefined") return () => {};
+    let ro: ResizeObserver | null = null;
+    let stopped = false;
+    const start = () => {
+      if (stopped || ro) return;
+      const content = el.firstElementChild;
+      if (!(content instanceof HTMLElement)) return;
+      ro = new ResizeObserver(() => {
+        applyAppendPin();
       });
-    });
-    mo.observe(el, { childList: true, subtree: true });
+      ro.observe(content);
+    };
+    if (el.firstElementChild) start();
+    else queueMicrotask(start);
     return () => {
-      mo.disconnect();
+      stopped = true;
+      ro?.disconnect();
     };
   };
 
@@ -748,8 +729,8 @@ export function ScrollList(props: ScrollListProps): JSXRenderable {
   rt.scrollRootSt.run = (el: HTMLDivElement | null) => {
     rt.detachScrollListener?.();
     rt.detachScrollListener = null;
-    rt.disconnectMutationObserver?.();
-    rt.disconnectMutationObserver = null;
+    rt.disconnectResizeObserver?.();
+    rt.disconnectResizeObserver = null;
     const prevScrollRoot = rt.rootHolder.el;
     rt.rootHolder.el = el;
 
@@ -772,20 +753,11 @@ export function ScrollList(props: ScrollListProps): JSXRenderable {
        *
        * @returns `void`
        */
+      const markUserScrollIntent = () => {
+        rt.userScrollIntentUntil = Date.now() + 180;
+      };
       const onScroll = () => {
         const st = el.scrollTop;
-        /**
-         * 分页纠偏只应修复「追加后框架异常回顶」。用户（或测试）主动滚回顶部做下拉刷新时，
-         * 若仍在 720ms 窗口内把 scrollTop 写回加载前位置，列表会停在中部，「条目 20」无法被下拉清掉。
-         */
-        if (
-          !rt.applyingRestore &&
-          rt.restoreBaseline != null &&
-          st + 8 < rt.restoreBaseline.top
-        ) {
-          rt.restoreBaseline = null;
-          rt.restoreGuardUntil = 0;
-        }
         rt.scrollMetrics.lastH = el.scrollHeight;
         rt.scrollMetrics.lastCh = el.clientHeight;
         rt.loadMoreArmedByScroll = true;
@@ -804,8 +776,16 @@ export function ScrollList(props: ScrollListProps): JSXRenderable {
         ) {
           rt.loadMoreConsumedUntilScroll = false;
         }
-        // 异常回顶时浏览器仍会派发 scroll 且 scrollTop===0；若此处覆盖 lastTop，分页纠偏会失效
-        if (st > 0) {
+        /**
+         * 追加销子还在、且不是用户刚滚的：这帧的 `scroll` 来自插入或锚定，不要把跳变写进 `lastTop`。
+         * `scrollTop === 0` 同样不覆盖，避免异常回顶把加载前的偏移冲掉。
+         */
+        const userMoving = Date.now() <= rt.userScrollIntentUntil;
+        if (!rt.applyingRestore && userMoving && rt.appendPin && st > 0) {
+          rt.appendPin.top = st;
+        }
+        const holdPin = rt.appendPin != null && !userMoving;
+        if (!rt.applyingRestore && !holdPin && st > 0) {
           rt.scrollMetrics.lastTop = st;
         }
         /**
@@ -819,12 +799,16 @@ export function ScrollList(props: ScrollListProps): JSXRenderable {
         });
       };
       el.addEventListener("scroll", onScroll, { passive: true });
+      el.addEventListener("wheel", markUserScrollIntent, { passive: true });
+      el.addEventListener("touchmove", markUserScrollIntent, { passive: true });
       rt.detachScrollListener = () => {
         el.removeEventListener("scroll", onScroll);
+        el.removeEventListener("wheel", markUserScrollIntent);
+        el.removeEventListener("touchmove", markUserScrollIntent);
       };
 
       /**
-       * `ref` 晚挂载：若已回顶且快照/缓存可用，写入基线并走与分页相同的修复路径。
+       * `ref` 晚挂载：新滚动根若停在顶部、而加载前偏移还在，只写回一次。
        *
        * @returns `void`
        */
@@ -833,14 +817,16 @@ export function ScrollList(props: ScrollListProps): JSXRenderable {
         if (!inner || inner.scrollTop >= 8) return;
         const snap = rt.loadMoreLayoutSnapshot;
         const pt = Math.max(rt.scrollMetrics.lastTop, snap?.top ?? 0);
-        const ph = snap != null && snap.h > 0 ? snap.h : rt.scrollMetrics.lastH;
-        const pc = snap != null && snap.ch > 0
-          ? snap.ch
-          : rt.scrollMetrics.lastCh;
-        if (pt < 8 || ph <= 0 || pc <= 0) return;
-        rt.restoreBaseline = { top: pt, h: ph, ch: pc };
-        rt.restoreGuardUntil = Date.now() + 720;
-        tryScrollRepairAfterAppend();
+        const target = clampAppendScrollTop(inner, pt);
+        if (target == null || target < 8) return;
+        if (Math.abs(inner.scrollTop - target) < 1) return;
+        rt.applyingRestore = true;
+        try {
+          inner.scrollTop = target;
+        } finally {
+          rt.applyingRestore = false;
+        }
+        rt.scrollMetrics.lastTop = inner.scrollTop;
       };
       queueMicrotask(() => {
         scheduleAnimationFrame(() => {
@@ -848,7 +834,7 @@ export function ScrollList(props: ScrollListProps): JSXRenderable {
         });
       });
 
-      rt.disconnectMutationObserver = attachAppendMutationGuard(el);
+      rt.disconnectResizeObserver = attachAppendResizeGuard(el);
     }
 
     reconnectObserver();

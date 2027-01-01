@@ -633,9 +633,12 @@ function PullRefreshScrollPane(
     <div
       ref={props.bindScrollRootRef}
       data-pull-refresh-content=""
-      class="relative flex min-h-0 min-w-0 flex-1 touch-pan-y flex-col overflow-y-auto overflow-x-hidden overscroll-y-none [overflow-anchor:none]"
+      class="relative flex min-h-0 min-w-0 flex-1 touch-pan-y flex-col overflow-y-auto overflow-x-hidden overscroll-y-none [overflow-anchor:none] [&_*]:[overflow-anchor:none]"
     >
-      <div class="flex min-h-0 min-w-0 flex-col">{props.children}</div>
+      {/* 子树全部退出滚动锚定：底部追加时视口不跟着哨兵下移 */}
+      <div class="flex min-h-0 min-w-0 flex-col [overflow-anchor:none]">
+        {props.children}
+      </div>
     </div>
   );
 }
