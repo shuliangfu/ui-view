@@ -26,11 +26,11 @@ export function RteToolbarItemTip(props: {
   if (!c) {
     return <>{props.children}</>;
   }
-  // 工具栏多在编辑区上方，placement 取 bottom 减少贴顶溢出
+  /** 默认在按钮上方；贴着视口上沿放不下时改到下方 */
   return (
     <Tooltip
       content={c}
-      placement="top"
+      placement="auto"
       class={twMerge("shrink-0 items-center", props.class)}
       overlayClass="z-10050"
       arrow

@@ -24,14 +24,21 @@ export function getPlainText(html: string): string {
   }
 }
 
-/** 统计字数：中日韩字符逐字计数，英文/数字按连续词组计数。 */
+/**
+ * 统计字数：纯文本里每个字符计 1。
+ * 汉字、字母、数字、符号、空格都计入；标签本身不计。
+ */
 export function getWordCount(html: string): number {
-  const text = getPlainText(html).trim();
+  let text = "";
+  try {
+    const div = document.createElement("div");
+    div.innerHTML = html ?? "";
+    text = div.textContent ?? "";
+  } catch {
+    text = (html ?? "").replace(/<[^>]+>/g, "");
+  }
   if (!text) return 0;
-  const matches = text.match(
-    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[\p{L}\p{N}]+/gu,
-  );
-  return matches?.length ?? 0;
+  return Array.from(text).length;
 }
 
 /** 序列化时按 void 处理、不输出闭合标签的 HTML 元素 */

@@ -107,6 +107,40 @@ export type {
 } from "./rich-text-editor-types.ts";
 export { defaultRichTextEditorMessages } from "./rich-text-editor-types.ts";
 
+/**
+ * 全屏根节点挂回原位用的占位注释。
+ * 顶栏若是 flex 子项且 z-index 更高，编辑器留在正文层叠上下文里再高也盖不住。
+ * 挂到 `document.body` 后用低于 Modal（300）和取色面板（1070）的层，弹层仍在上面。
+ */
+const rteFullscreenAnchors = new WeakMap<HTMLElement, Comment>();
+
+function liftRteFullscreen(root: HTMLElement): void {
+  if (rteFullscreenAnchors.has(root)) return;
+  const parent = root.parentNode;
+  const anchor = document.createComment("");
+  if (parent && parent !== document.body) {
+    parent.insertBefore(anchor, root);
+  }
+  document.body.appendChild(root);
+  rteFullscreenAnchors.set(root, anchor);
+  root.style.zIndex = "200";
+  /** 全屏铺满视口，圆角会把顶边裁出缺口；退出时清掉，恢复类上的 rounded-lg */
+  root.style.borderRadius = "0";
+}
+
+function restoreRteFullscreen(root: HTMLElement): void {
+  const anchor = rteFullscreenAnchors.get(root);
+  if (!anchor) return;
+  rteFullscreenAnchors.delete(root);
+  root.style.zIndex = "";
+  root.style.borderRadius = "";
+  const parent = anchor.parentNode;
+  if (parent) {
+    parent.insertBefore(root, anchor);
+    anchor.remove();
+  }
+}
+
 export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
   const rteOwner = getOwner();
   /** 合并默认中文文案与外部传入 messages；嵌套对象同样深合并一层，避免子对象整段覆盖 */
@@ -201,6 +235,10 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
 
   const editorId = resolveRteDomEditorId(rteOwner, id);
   const uploadInputId = `${editorId}-upload`;
+  onCleanup(() => {
+    const root = document.getElementById(`${editorId}-root`);
+    if (root) restoreRteFullscreen(root);
+  });
 
   /**
    * 工具栏撤销/重做是否可点；与 {@link refreshHistoryNavState} 同步。
@@ -551,9 +589,16 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
       if (cmd === "fullscreen") {
         const root = document.getElementById(`${editorId}-root`);
         if (root) {
-          root.classList.toggle("rte-fullscreen");
+          const on = !root.classList.contains("rte-fullscreen");
+          if (on) {
+            root.classList.add("rte-fullscreen");
+            liftRteFullscreen(root);
+          } else {
+            restoreRteFullscreen(root);
+            root.classList.remove("rte-fullscreen");
+          }
           /** 切换后同步 signal，工具栏重绘为「退出全屏」图标与文案 */
-          rteFullscreen.value = root.classList.contains("rte-fullscreen");
+          rteFullscreen.value = on;
         }
         return;
       }
@@ -2108,7 +2153,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
         !hideFocusRing && !error &&
           "has-[[data-rte-editor]:focus]:border-blue-500 dark:has-[[data-rte-editor]:focus]:border-blue-400 has-[[data-rte-source-editor]:focus]:border-blue-500 dark:has-[[data-rte-source-editor]:focus]:border-blue-400",
         error && controlErrorBorder,
-        "[&.rte-fullscreen]:fixed [&.rte-fullscreen]:inset-0 [&.rte-fullscreen]:z-9999 [&.rte-fullscreen]:bg-white [&.rte-fullscreen]:dark:bg-slate-900 [&.rte-fullscreen]:flex [&.rte-fullscreen]:flex-col",
+        "[&.rte-fullscreen]:fixed [&.rte-fullscreen]:inset-0 [&.rte-fullscreen]:z-[200] [&.rte-fullscreen]:rounded-none [&.rte-fullscreen]:bg-white [&.rte-fullscreen]:dark:bg-slate-900 [&.rte-fullscreen]:flex [&.rte-fullscreen]:flex-col",
         className,
       )}
       style={maxHeight
