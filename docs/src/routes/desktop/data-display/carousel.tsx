@@ -27,6 +27,13 @@ const CAROUSEL_API: ApiRow[] = [
     description: "图片地址列表，传此项时内部渲染 img，无需传 children",
   },
   {
+    name: "compatImages",
+    type: "string[]",
+    default: "-",
+    description:
+      "与 images 下标对齐的兼容地址，规则同 Image 的 compatSrc。主图失败后再试这一项，例如 avif 换 webp；这一项也失败才显示内置占位。空白、与主图相同或不安全地址时忽略",
+  },
+  {
     name: "children",
     type: "unknown[]",
     default: "-",
@@ -188,6 +195,19 @@ const exampleDotsArrows = `<Carousel
   arrows
 />`;
 
+/** 主图故意无效，用来停在 compatImages，而不是内置山水占位。 */
+const COMPAT_SLIDE = "https://example.invalid/slide.avif";
+const COMPAT_WEBP =
+  `https://placehold.co/${DEMO_IMAGE_WIDTH}x${DEMO_IMAGE_HEIGHT}/1e3a5f/fff?text=webp`;
+
+const exampleCompat = `<Carousel
+  images={["https://example.invalid/slide.avif"]}
+  compatImages={["https://placehold.co/800x320/1e3a5f/fff?text=webp"]}
+  height="11rem"
+  dots
+  arrows
+/>`;
+
 /** 本页所有带 autoplay 的示例统一使用 5000ms 间隔（与组件默认 interval 一致） */
 const DEMO_AUTOPLAY_INTERVAL_MS = 5000;
 
@@ -265,6 +285,8 @@ export default function DataDisplayCarousel() {
           轮播图：children、current、onChange、height（可设置高度）、effect、speed、autoplay、direction、dots、arrows
           等。宽度随容器，高度通过 height 或 class（如 h-64）设置。示例使用
           placehold.co 网络图片（直接 200，无重定向），传 images 数组即可。
+          compatImages 与 images 下标对齐，主图失败后先换这一张，规则同 Image 的
+          compatSrc。
           受控时请将 <code class="text-xs">current</code> 写成{" "}
           <code class="text-xs">&#123;() =&gt; sig.value&#125;</code>，勿只传
           {" "}
@@ -488,6 +510,32 @@ export default function DataDisplayCarousel() {
           <CodeBlock
             title="代码示例"
             code={exampleEffects}
+            language="tsx"
+            showLineNumbers
+            copyable
+            wrapLongLines
+            maxHeight={DOCS_DEMO_CODE_MAX_HEIGHT}
+          />
+        </div>
+
+        <div class="space-y-4">
+          <Title level={3}>主图失败后换兼容地址</Title>
+          <p class="text-sm text-slate-500 dark:text-slate-400">
+            第一张地址无效。compatImages
+            里同一下标是一张可显示的图，所以这里不会落到内置山水占位。兼容图也失败时才换占位。
+          </p>
+          <div class="w-full max-w-xl">
+            <Carousel
+              images={[COMPAT_SLIDE]}
+              compatImages={[COMPAT_WEBP]}
+              height={DEMO_FX_HEIGHT}
+              dots
+              arrows
+            />
+          </div>
+          <CodeBlock
+            title="代码示例"
+            code={exampleCompat}
             language="tsx"
             showLineNumbers
             copyable

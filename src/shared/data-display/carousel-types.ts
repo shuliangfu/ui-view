@@ -25,6 +25,12 @@ export type CarouselConcreteTransitionEffect = Exclude<
 export interface CarouselProps {
   /** 图片地址列表；传此项时轮播内部渲染 img，无需传 children */
   images?: string[];
+  /**
+   * 与 {@link images} 下标对齐的兼容地址，规则同 Image 的 `compatSrc`。
+   * 某一张主图失败后再试这一项（例如 avif 解不开再换 webp）。
+   * 这一项也失败，才换成内置占位。未传、空白、与主图相同，或 `javascript:`、非栅格 `data:` 时忽略。
+   */
+  compatImages?: string[];
   /** 轮播项（每项一屏或与 slidesToShow 配合）；不传 images 时使用此项 */
   children?: unknown[];
   /**

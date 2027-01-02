@@ -13,6 +13,7 @@
  * **`infinite` + `slide` + `slidesToShow===1`（≥2 张）：** 轨道首尾各克隆一页，末→首继续同向平移后再无过渡对齐真首帧，避免环形时整轨百分比从「最后一格」跳回「第一格」产生反向滑动感（与 ui-preact 一致）。
  *
  * **`images` + `lazySlides=false`：** 幻灯片内用原生 `<img>`（`loading="eager"`），不用 {@link Image}，避免其 loading 时 `opacity-0` 与卸载清空 `src` 在切页重绘时出现长时间黑块。
+ * **`compatImages`：** 与 `images` 下标对齐。主图 `error` 后先换这一张，再失败才写入内置占位，规则同 Image 的 `compatSrc`。
  *
  * **层叠效果（fade / zoom / flip / mosaic）**：与图片查看器（`ImageViewer`）相同思路——切页时上一张垫底；`mosaic` 为小方格随机渐入（仅 `images` 模式），`children` 模式下降级为 `fade`。
  * **`effect="random"`**：每次切页在 slide / fade / zoom / flip / mosaic 中随机择一（仅 `children` 时不含 mosaic）；首帧固定按 slide 布局以兼顾 SSR。
@@ -81,6 +82,89 @@ export { defaultCarouselMessages } from "./carousel-types.ts";
  * @param raw - 原始下标
  * @param count - 张数
  */
+/**
+ * 用户兼容图是否可写入 `img.src`。与 Image 的 fallback 检查一致：
+ * 拒绝 `javascript:` / `vbscript:`，`data:` 只留栅格图。
+ */
+function carouselSafeImageUrl(url: string): boolean {
+  if (!url) return false;
+  const lower = url.toLowerCase();
+  if (lower.startsWith("javascript:") || lower.startsWith("vbscript:")) {
+    return false;
+  }
+  if (lower.startsWith("data:")) {
+    return /^data:image\/(png|jpeg|jpg|gif|webp|bmp|avif|x-icon|vnd\.microsoft\.icon)[;,]/
+      .test(lower);
+  }
+  return true;
+}
+
+/** 这一张主图失败后要试的兼容地址。无效、空白或与主图相同则不启用。 */
+function carouselCompatCandidate(
+  primary: string,
+  compat: string | undefined,
+): string {
+  if (typeof compat !== "string") return "";
+  const trimmed = compat.trim();
+  if (!trimmed || carouselSameResourceUrl(trimmed, primary)) return "";
+  return carouselSafeImageUrl(trimmed) ? trimmed : "";
+}
+
+/**
+ * 主图失败先换 `compatImages` 里同一下标的地址，再失败才换内置占位。
+ * `data-carousel-fb="compat"` 表示已经换过兼容图；`"1"` 表示已经是占位，避免 onError 打转。
+ * 懒加载把 `src` 清成空串时不当成失败。
+ */
+function onCarouselImageError(
+  primary: string,
+  compat: string | undefined,
+): (ev: Event) => void {
+  const candidate = carouselCompatCandidate(primary, compat);
+  /**
+   * `error` 不冒泡，JSX `onError` 的 document 委托收不到。
+   * 这里挂在 img 自己身上。换 src 时浏览器可能同步再派发一次 error，
+   * 这一轮只前进一级，微任务后再放开。
+   */
+  let handling = false;
+  return (ev: Event) => {
+    const el = ev.currentTarget as HTMLImageElement | null;
+    if (!el || handling || el.dataset.carouselFb === "1") return;
+    const current = el.getAttribute("src") || "";
+    if (!current) return;
+    handling = true;
+    queueMicrotask(() => {
+      handling = false;
+    });
+    if (
+      candidate &&
+      el.dataset.carouselFb !== "compat" &&
+      !carouselSameResourceUrl(current, candidate)
+    ) {
+      el.dataset.carouselFb = "compat";
+      el.src = candidate;
+      return;
+    }
+    el.dataset.carouselFb = "1";
+    el.src = IMAGE_BUILTIN_FALLBACK_SRC;
+  };
+}
+
+/** 把失败回退直接绑到这张 img 上。同一元素重复 ref 时先摘掉旧监听。 */
+function bindCarouselImgError(primary: string, compat: string | undefined) {
+  const handler = onCarouselImageError(primary, compat);
+  return (el: HTMLImageElement | null) => {
+    if (!el) return;
+    const bag = el as HTMLImageElement & {
+      __carouselImgError?: (ev: Event) => void;
+    };
+    const prev = bag.__carouselImgError;
+    if (prev === handler) return;
+    if (prev) el.removeEventListener("error", prev);
+    bag.__carouselImgError = handler;
+    el.addEventListener("error", handler);
+  };
+}
+
 function carouselNormalizeIndex(raw: number, count: number): number {
   if (count === 0) return 0;
   const n = Math.trunc(raw);
@@ -1495,12 +1579,10 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                               onDragStart={(e: Event) => {
                                 e.preventDefault();
                               }}
-                              onError={(ev: Event) => {
-                                const el = ev.currentTarget as HTMLImageElement;
-                                if (el.dataset.carouselFb === "1") return;
-                                el.dataset.carouselFb = "1";
-                                el.src = IMAGE_BUILTIN_FALLBACK_SRC;
-                              }}
+                              ref={bindCarouselImgError(
+                                src,
+                                props.compatImages?.[logical],
+                              )}
                             />
                           )
                           : (
@@ -1523,12 +1605,10 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                               onDragStart={(e: Event) => {
                                 e.preventDefault();
                               }}
-                              onError={(ev: Event) => {
-                                const el = ev.currentTarget as HTMLImageElement;
-                                if (el.dataset.carouselFb === "1") return;
-                                el.dataset.carouselFb = "1";
-                                el.src = IMAGE_BUILTIN_FALLBACK_SRC;
-                              }}
+                              ref={bindCarouselImgError(
+                                src,
+                                props.compatImages?.[logical],
+                              )}
                             />
                           )}
                       </div>
@@ -1597,12 +1677,10 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                           onDragStart={(e: Event) => {
                             e.preventDefault();
                           }}
-                          onError={(ev: Event) => {
-                            const el = ev.currentTarget as HTMLImageElement;
-                            if (el.dataset.carouselFb === "1") return;
-                            el.dataset.carouselFb = "1";
-                            el.src = IMAGE_BUILTIN_FALLBACK_SRC;
-                          }}
+                          ref={bindCarouselImgError(
+                            src,
+                            props.compatImages?.[i],
+                          )}
                         />
                       )
                       : (
@@ -1617,12 +1695,10 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                           onDragStart={(e: Event) => {
                             e.preventDefault();
                           }}
-                          onError={(ev: Event) => {
-                            const el = ev.currentTarget as HTMLImageElement;
-                            if (el.dataset.carouselFb === "1") return;
-                            el.dataset.carouselFb = "1";
-                            el.src = IMAGE_BUILTIN_FALLBACK_SRC;
-                          }}
+                          ref={bindCarouselImgError(
+                            src,
+                            props.compatImages?.[i],
+                          )}
                         />
                       )}
                   </div>
@@ -1839,12 +1915,10 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                           onDragStart={(e: Event) => {
                             e.preventDefault();
                           }}
-                          onError={(ev: Event) => {
-                            const el = ev.currentTarget as HTMLImageElement;
-                            if (el.dataset.carouselFb === "1") return;
-                            el.dataset.carouselFb = "1";
-                            el.src = IMAGE_BUILTIN_FALLBACK_SRC;
-                          }}
+                          ref={bindCarouselImgError(
+                            src,
+                            props.compatImages?.[logical],
+                          )}
                         />
                       )
                       : (
@@ -1859,12 +1933,10 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                           onDragStart={(e: Event) => {
                             e.preventDefault();
                           }}
-                          onError={(ev: Event) => {
-                            const el = ev.currentTarget as HTMLImageElement;
-                            if (el.dataset.carouselFb === "1") return;
-                            el.dataset.carouselFb = "1";
-                            el.src = IMAGE_BUILTIN_FALLBACK_SRC;
-                          }}
+                          ref={bindCarouselImgError(
+                            src,
+                            props.compatImages?.[logical],
+                          )}
                         />
                       )}
                   </div>
@@ -1905,12 +1977,10 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                         onDragStart={(e: Event) => {
                           e.preventDefault();
                         }}
-                        onError={(ev: Event) => {
-                          const el = ev.currentTarget as HTMLImageElement;
-                          if (el.dataset.carouselFb === "1") return;
-                          el.dataset.carouselFb = "1";
-                          el.src = IMAGE_BUILTIN_FALLBACK_SRC;
-                        }}
+                        ref={bindCarouselImgError(
+                          src,
+                          props.compatImages?.[i],
+                        )}
                       />
                     )
                     : (
@@ -1925,12 +1995,10 @@ export function Carousel(props: CarouselProps): JSXRenderable {
                         onDragStart={(e: Event) => {
                           e.preventDefault();
                         }}
-                        onError={(ev: Event) => {
-                          const el = ev.currentTarget as HTMLImageElement;
-                          if (el.dataset.carouselFb === "1") return;
-                          el.dataset.carouselFb = "1";
-                          el.src = IMAGE_BUILTIN_FALLBACK_SRC;
-                        }}
+                        ref={bindCarouselImgError(
+                          src,
+                          props.compatImages?.[i],
+                        )}
                       />
                     )}
                 </div>

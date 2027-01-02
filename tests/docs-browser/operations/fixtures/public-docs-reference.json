@@ -1709,13 +1709,15 @@
       "examples": [
         "dots + arrows（网络图片，高度可设置）",
         "autoplay",
-        "切换效果 effect（slide / fade / zoom / flip / mosaic / random）"
+        "切换效果 effect（slide / fade / zoom / flip / mosaic / random）",
+        "主图失败后换兼容地址"
       ],
       "codes": [
         "import { createSignal } from \"@dreamer/view\";\nimport { Carousel } from \"@dreamer/ui-view/data-display\";\n\nconst current = createSignal(0);\nconst images = [\n  \"https://placehold.co/800x320/1e3a5f/fff?text=1\",\n  \"https://placehold.co/800x320/2d5016/fff?text=2\",\n];\n<Carousel\n  current={() => current.value}\n  onChange={(i) => (current.value = i)}\n  images={images}\n  height=\"20rem\"\n  dots\n  arrows\n/>",
         "<Carousel\n  current={() => current.value}\n  onChange={(i) => (current.value = i)}\n  images={images}\n  height=\"20rem\"\n  dots\n  arrows\n/>",
         "<Carousel\n  current={() => current.value}\n  onChange={(i) => (current.value = i)}\n  height=\"20rem\"\n  dots\n  autoplay\n  interval={5000}\n>\n  {slides}\n</Carousel>",
-        "// 每种 effect 单独一份索引，避免多个轮播联动\nconst curSlide = createSignal(0);\nconst curFade = createSignal(0);\nconst curZoom = createSignal(0);\nconst curFlip = createSignal(0);\nconst curMosaic = createSignal(0);\nconst curRandom = createSignal(0);\n\n<Carousel\n  effect=\"slide\"\n  speed={550}\n  current={() => curSlide.value}\n  onChange={(i) => (curSlide.value = i)}\n  images={images}\n  height=\"11rem\"\n  dots\n  arrows\n  autoplay\n  interval={5000}\n/>\n// fade / zoom / flip / mosaic 同上结构，仅 effect、speed、current 信号不同\n<Carousel\n  effect=\"random\"\n  speed={700}\n  current={() => curRandom.value}\n  onChange={(i) => (curRandom.value = i)}\n  images={images}\n  height=\"11rem\"\n  dots\n  arrows\n  autoplay\n  interval={5000}\n/>"
+        "// 每种 effect 单独一份索引，避免多个轮播联动\nconst curSlide = createSignal(0);\nconst curFade = createSignal(0);\nconst curZoom = createSignal(0);\nconst curFlip = createSignal(0);\nconst curMosaic = createSignal(0);\nconst curRandom = createSignal(0);\n\n<Carousel\n  effect=\"slide\"\n  speed={550}\n  current={() => curSlide.value}\n  onChange={(i) => (curSlide.value = i)}\n  images={images}\n  height=\"11rem\"\n  dots\n  arrows\n  autoplay\n  interval={5000}\n/>\n// fade / zoom / flip / mosaic 同上结构，仅 effect、speed、current 信号不同\n<Carousel\n  effect=\"random\"\n  speed={700}\n  current={() => curRandom.value}\n  onChange={(i) => (curRandom.value = i)}\n  images={images}\n  height=\"11rem\"\n  dots\n  arrows\n  autoplay\n  interval={5000}\n/>",
+        "<Carousel\n  images={[\"https://example.invalid/slide.avif\"]}\n  compatImages={[\"https://placehold.co/800x320/1e3a5f/fff?text=webp\"]}\n  height=\"11rem\"\n  dots\n  arrows\n/>"
       ],
       "api": [
         {
@@ -1731,6 +1733,12 @@
               "string[]",
               "-",
               "图片地址列表，传此项时内部渲染 img，无需传 children"
+            ],
+            [
+              "compatImages",
+              "string[]",
+              "-",
+              "与 images 下标对齐的兼容地址，规则同 Image 的 compatSrc。主图失败后再试这一项，例如 avif 换 webp；这一项也失败才显示内置占位。空白、与主图相同或不安全地址时忽略"
             ],
             [
               "children",
