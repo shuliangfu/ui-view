@@ -425,8 +425,19 @@ describe("文档页 E2E：/desktop/data-display/data-view（DataView 数据明�
         '[data-testid="panel-demo-data-view"]',
       ) as HTMLElement | null;
       if (!root) return { ok: false, reason: "missing panel" };
+      // 全屏时壳挂到 body，按钮不再留在 panel 根下面。
+      const panelKey = (root.getAttribute("data-testid") ?? "").replace(
+        /^panel-/,
+        "",
+      );
+      const shellOf = () =>
+        document.querySelector(
+          `[data-dv-shell="${panelKey}"]`,
+        ) as HTMLElement | null;
       const q = (id: string) =>
-        root.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
+        (shellOf() ?? root).querySelector(
+          `[data-testid="${id}"]`,
+        ) as HTMLElement | null;
       const click = (el: Element | null) => {
         if (!el) throw new Error("missing element");
         const inner = el.tagName === "SPAN" ? el.querySelector("button") : null;
@@ -536,9 +547,7 @@ describe("文档页 E2E：/desktop/data-display/data-view（DataView 数据明�
 
       await dismiss();
       const isFs = () => {
-        const el = root.querySelector(
-          '[data-testid="dv-shell"]',
-        ) as HTMLElement | null;
+        const el = shellOf();
         const cls = el?.className ?? "";
         return el?.getAttribute("data-fullscreen") === "true" ||
           cls.split(/\s+/).includes("dp-fs");

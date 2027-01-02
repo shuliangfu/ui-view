@@ -652,20 +652,16 @@ describe("DataPanel partial remaining written", () => {
             "data-density",
           ) === "compact"
         );
-        const fs = panel.getByTestId("dp-fullscreen");
+        // 全屏时壳挂到 body，不能再从 panel 根往下找。
+        const shell = page.locator("[data-dp-shell='demo-export']");
+        const fs = shell.getByTestId("dp-fullscreen");
         await fs.click({ delay: 160 });
         await eventually(async () =>
-          await panel.getByTestId("dp-shell").getAttribute(
-            "data-fullscreen",
-          ) ===
-            "true"
+          await shell.getAttribute("data-fullscreen") === "true"
         );
         await fs.click({ delay: 160 });
         await eventually(async () =>
-          await panel.getByTestId("dp-shell").getAttribute(
-            "data-fullscreen",
-          ) !==
-            "true"
+          await shell.getAttribute("data-fullscreen") !== "true"
         );
         await page.keyboard.press("Escape");
         await coverRemainingChrome(page, panel, createdId);

@@ -49,9 +49,9 @@ describe("DataPanel chrome physical", () => {
     "物理操作 DataPanel工具栏：全屏进出、窗口尺寸/滚动锁及重载恢复",
     async (t) => {
       const page = await open(t, route),
-        panel = page.getByTestId("panel-demo-basic"),
-        shell = panel.getByTestId("dp-shell"),
-        button = panel.getByTestId("dp-fullscreen");
+        // 全屏时壳挂到 body，按钮跟着壳走。
+        shell = page.locator("[data-dp-shell='demo-basic']"),
+        button = shell.getByTestId("dp-fullscreen");
       await visible(button);
       const overflow = await page.locator("body").evaluate((el) =>
         el.style.overflow

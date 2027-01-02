@@ -77,8 +77,8 @@ describe("DataView physical written", () => {
       async (t) => {
         const p = await open(t, "/desktop/data-display/data-view");
         await p.setViewportSize({ width, height: 900 });
-        const root = example(p, "基础用法（view.props）");
-        const shell = root.locator("[data-testid='dv-shell']");
+        // 全屏时壳挂到 body，不能再从示例根往下找。
+        const shell = p.locator("[data-dv-shell='demo-data-view']");
         expect(
           await shell.locator("[data-testid='data-view']").innerText(),
         ).toContain("用户详情");
