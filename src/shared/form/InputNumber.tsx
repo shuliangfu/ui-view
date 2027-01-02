@@ -115,6 +115,17 @@ export interface InputNumberProps {
   formatter?: (value: number) => string;
   /** 有值时显示清除按钮 */
   allowClear?: boolean;
+  /**
+   * 步进按钮摆放。
+   * `right`：减号和加号都在输入框右侧。
+   * `split`：减号在左，加号在右。按钮颜色与默认步进按钮相同。
+   */
+  controls?: "right" | "split";
+  /**
+   * 数字在输入框里的对齐。
+   * `left` 靠左，`center` 居中，`right` 靠右。
+   */
+  align?: "left" | "center" | "right";
 }
 
 /**
@@ -218,7 +229,8 @@ const wrapShellCls =
   "inline-flex items-stretch overflow-hidden border border-slate-300 dark:border-slate-600";
 
 /**
- * 加减按钮：左右并排（与输入区同高，避免纵向堆叠撑高表单）。
+ * 加减按钮。`both` 时两颗并排在输入框右侧；`decrease` / `increase` 各一颗，分列两侧。
+ * 与输入区同高，避免纵向堆叠撑高表单。
  *
  * **须返回零参 getter `() => VNode`，勿在组件同步体内读 `value()`**：否则会把包裹整棵 InputNumber 的外层
  * **函数子响应式插入** 订阅到 signal，与 input 上受控 `value` 的 effect 争用，表现为初值不显示、点击无数字等。
@@ -234,6 +246,8 @@ function InputNumberButtons(props: {
   /** 由父组件合并默认值后传入 */
   decreaseLabel: string;
   increaseLabel: string;
+  /** both：右侧两颗。decrease / increase：单独一颗。 */
+  side?: "both" | "decrease" | "increase";
 }) {
   const {
     value,
@@ -244,11 +258,13 @@ function InputNumberButtons(props: {
     onTriggerChange,
     decreaseLabel,
     increaseLabel,
+    side = "both",
   } = props;
 
   /** 步进钮横向较窄，用较小 px 避免 +/− 被挤换行 */
   const stepperBtnCls =
-    "flex-1 min-w-0 px-0.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-hidden flex items-center justify-center text-sm font-medium";
+    "min-w-0 px-0.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-hidden flex items-center justify-center text-sm font-medium";
+  const btnWidth = side === "both" ? "flex-1" : "w-full";
 
   return () => {
     const raw = typeof value === "function" ? value() : value;
@@ -262,34 +278,50 @@ function InputNumberButtons(props: {
       (Number.isNaN(snapped) || min == null || snapped > min);
     const canIncrease = !disabled &&
       (Number.isNaN(snapped) || max == null || snapped < max);
+    const edge = side === "decrease"
+      ? "border-r border-slate-300 dark:border-slate-600"
+      : "border-l border-slate-300 dark:border-slate-600";
+    const width = side === "both" ? "min-w-15 w-15" : "w-8";
 
     return (
-      <span class="flex flex-row items-stretch min-w-10 w-10 shrink-0 border-l border-slate-300 dark:border-slate-600">
-        <button
-          type="button"
-          class={twMerge(
-            stepperBtnCls,
-            "border-r border-slate-300 dark:border-slate-600",
-          )}
-          disabled={!canDecrease}
-          aria-label={decreaseLabel}
-          onClick={() => {
-            onTriggerChange(stepInputNumberValue(val, -1, step, min, max));
-          }}
-        >
-          −
-        </button>
-        <button
-          type="button"
-          class={stepperBtnCls}
-          disabled={!canIncrease}
-          aria-label={increaseLabel}
-          onClick={() => {
-            onTriggerChange(stepInputNumberValue(val, 1, step, min, max));
-          }}
-        >
-          +
-        </button>
+      <span
+        class={twMerge(
+          "flex flex-row items-stretch shrink-0",
+          width,
+          edge,
+        )}
+      >
+        {side !== "increase" && (
+          <button
+            type="button"
+            class={twMerge(
+              stepperBtnCls,
+              btnWidth,
+              side === "both" &&
+                "border-r border-slate-300 dark:border-slate-600",
+            )}
+            disabled={!canDecrease}
+            aria-label={decreaseLabel}
+            onClick={() => {
+              onTriggerChange(stepInputNumberValue(val, -1, step, min, max));
+            }}
+          >
+            −
+          </button>
+        )}
+        {side !== "decrease" && (
+          <button
+            type="button"
+            class={twMerge(stepperBtnCls, btnWidth)}
+            disabled={!canIncrease}
+            aria-label={increaseLabel}
+            onClick={() => {
+              onTriggerChange(stepInputNumberValue(val, 1, step, min, max));
+            }}
+          >
+            +
+          </button>
+        )}
       </span>
     );
   };
@@ -325,6 +357,8 @@ export function InputNumber(props: InputNumberProps): JSXRenderable {
     precision,
     formatter,
     allowClear = false,
+    controls = "right",
+    align = "left",
   } = props;
   const disabled = resolveFormControlDisabled(props.disabled);
   const selected = createOptionalValueState(value, "" as number | string);
@@ -483,6 +517,11 @@ export function InputNumber(props: InputNumberProps): JSXRenderable {
     class: twMerge(
       inputBase,
       sizeCls,
+      align === "center"
+        ? "text-center"
+        : align === "right"
+        ? "text-right"
+        : "text-left",
     ),
     onChange: handleChange,
     onInput: handleInput,
@@ -506,6 +545,19 @@ export function InputNumber(props: InputNumberProps): JSXRenderable {
         className,
       )}
     >
+      {controls === "split" && (
+        <InputNumberButtons
+          value={selected.bind}
+          step={step}
+          min={min}
+          max={max}
+          disabled={disabled}
+          onTriggerChange={onTriggerChange}
+          decreaseLabel={m.decrease}
+          increaseLabel={m.increase}
+          side="decrease"
+        />
+      )}
       {prefix != null && prefix !== false && (
         <span class="inline-flex shrink-0 items-center px-2 text-slate-500 dark:text-slate-400">
           {prefix}
@@ -540,6 +592,7 @@ export function InputNumber(props: InputNumberProps): JSXRenderable {
         onTriggerChange={onTriggerChange}
         decreaseLabel={m.decrease}
         increaseLabel={m.increase}
+        side={controls === "split" ? "increase" : "both"}
       />
     </span>
   );
