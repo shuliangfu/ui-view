@@ -18,6 +18,7 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
+import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
 import { localizedDefaults } from "../../locale.ts";
 
@@ -128,7 +129,9 @@ export function FloatingPanel(props: FloatingPanelProps): JSXRenderable {
     if (!isOpen()) return null;
     return (
       <div
-        class="fixed inset-0 z-300 flex flex-col justify-end pointer-events-auto"
+        class="fixed inset-0 flex flex-col justify-end pointer-events-auto"
+        style={{ zIndex: layer.floatingPanel }}
+        data-ui-layer="floating-panel"
         role="dialog"
         aria-modal="true"
       >

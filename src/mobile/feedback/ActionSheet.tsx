@@ -18,6 +18,7 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
+import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
 import { Overlay } from "../../shared/feedback/Overlay.tsx";
 import { localizedDefaults } from "../../locale.ts";
@@ -84,7 +85,7 @@ export const defaultActionSheetMessages: ActionSheetMessages =
     },
   );
 
-const Z_INDEX = 300;
+const Z_INDEX = layer.actionSheet;
 
 /**
  * 仅当存在真实 `document.body` 时设置 `overflow`
@@ -151,6 +152,7 @@ export function ActionSheet(props: ActionSheetProps): JSXRenderable {
     <div
       class="fixed inset-0 flex flex-col justify-end"
       style={{ zIndex: Z_INDEX }}
+      data-ui-layer="action-sheet"
       role="dialog"
       aria-modal="true"
       aria-label={m.dialog}

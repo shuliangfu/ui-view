@@ -6,6 +6,7 @@
 import { createContext, createSignal } from "@dreamer/view";
 import type { Context, JSXRenderable } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
+import { layer } from "../layer.ts";
 
 /**
  * Context 承载对象而非裸函数：`@dreamer/view` 的 `useContext` 会把「函数型 value」当场执行一次，
@@ -77,7 +78,8 @@ export function MobilePortalHostScope(
         }
         <div
           ref={setHostRef}
-          class="pointer-events-none absolute inset-0 z-120"
+          class="pointer-events-none absolute inset-0"
+          style={{ zIndex: layer.mobilePortalHost }}
           data-dreamer-mobile-portal-host=""
         />
       </div>

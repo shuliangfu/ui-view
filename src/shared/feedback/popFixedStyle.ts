@@ -6,14 +6,16 @@
  * 写死的具体方位（`top` / `bottomLeft` 等）保持原几何，不自动翻转。
  */
 
+import { layer } from "../../layer.ts";
+
 /** 与 Tailwind `m-2` 竖向/横向与触发器外缘的默认间距（px）一致 */
 export const PORTAL_POP_GAP_PX = 8;
 
 /**
  * 挂到 `document.body` 的 Popover / Popconfirm 浮层 z-index。
- * 须高于 Modal 常驻 300 与全屏 9999，否则在弹层内打开时会落到遮罩/底栏下面。
+ * 数值见 {@link layer.popover}，高于弹窗与弹窗全屏。
  */
-export const POP_OVERLAY_Z_INDEX = "100000";
+export const POP_OVERLAY_Z_INDEX = String(layer.popover);
 
 export type FullPopStylePlacement =
   | "top"

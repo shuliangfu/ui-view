@@ -23,6 +23,7 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
+import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
 import type {
   AutoPopPlacement,
@@ -518,7 +519,7 @@ export function Tooltip(props: TooltipProps): JSXRenderable {
             left: st.left,
             top: st.top,
             transform: st.transform,
-            zIndex: "100000",
+            zIndex: String(layer.popover),
           }}
           ref={(node: HTMLElement | null) => {
             if (node == null) {

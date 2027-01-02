@@ -20,6 +20,7 @@ import {
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
 import { computeArrowAnchorStyle } from "../../shared/feedback/pop-arrow-style.ts";
+import { layer } from "../../layer.ts";
 
 export type DropdownPlacement =
   | "bottom"
@@ -109,9 +110,9 @@ const ARROW_INSET_PX = 12;
 /**
  * Portal **只改变挂载节点**（通常是 `document.body`），不会自动跑到「浏览器最顶层」。
  * 和谁压谁仍然由 **层叠上下文 + z-index** 决定；若浮层未设有效 z-index，会输给带 `z-50` 的 `sticky` 顶栏。
- * 此处用**内联** z-index：宿主 Tailwind 若未扫描本包源码，`class="z-*"` 可能不进 CSS；数值取高以盖过常见顶栏与若干全局浮层。
+ * 此处用**内联** z-index：宿主 Tailwind 若未扫描本包源码，`class="z-*"` 可能不进 CSS。数值见 {@link layer.dropdown}。
  */
-const DROPDOWN_OVERLAY_ROOT_Z_INDEX = "99999";
+const DROPDOWN_OVERLAY_ROOT_Z_INDEX = String(layer.dropdown);
 
 /**
  * 触发器与浮层竖向间距（px），语义同原 `overlayEdgeGapClass`。

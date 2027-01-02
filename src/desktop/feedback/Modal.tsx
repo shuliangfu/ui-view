@@ -53,6 +53,7 @@ import {
   untrack,
 } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
+import { layer } from "../../layer.ts";
 import { Overlay } from "../../shared/feedback/Overlay.tsx";
 import {
   type ControlledOpenInput,
@@ -297,6 +298,11 @@ export interface ModalProps {
   footerClass?: string;
   /** 额外 class（作用于弹层盒子） */
   class?: string;
+  /**
+   * 遮罩根节点的 z-index。不传时普通弹窗用 {@link layer.modal}，弹窗自身全屏用 {@link layer.modalFullscreen}。
+   * 传入时取二者较大值，避免调用方把全屏弹窗压到配置档下面。
+   */
+  zIndex?: number;
   /** 多语言/自定义文案；未传字段走 {@link defaultModalMessages} */
   messages?: Partial<ModalMessages>;
 }
@@ -1153,7 +1159,11 @@ export function Modal(props: ModalProps): JSXRenderable {
       ? "rounded-none"
       : "rounded-xl min-w-0 overflow-hidden";
     const showHeaderActions = fullscreenable || closable;
-    const wrapZ = isFullscreen ? 9999 : 300;
+    const baseZ = isFullscreen ? layer.modalFullscreen : layer.modal;
+    const passedZ = props.zIndex;
+    const wrapZ = passedZ != null && Number.isFinite(passedZ)
+      ? Math.max(baseZ, passedZ)
+      : baseZ;
 
     return (
       <div
@@ -1167,6 +1177,7 @@ export function Modal(props: ModalProps): JSXRenderable {
         )}
         style={{ zIndex: wrapZ }}
         data-ui-modal-panel=""
+        data-ui-layer="modal"
         tabindex={-1}
         role="dialog"
         aria-modal="true"

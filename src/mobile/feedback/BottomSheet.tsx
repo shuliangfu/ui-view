@@ -20,6 +20,7 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
+import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
 import { Overlay } from "../../shared/feedback/Overlay.tsx";
 import { IconClose } from "../../shared/basic/icons/Close.tsx";
@@ -73,7 +74,7 @@ export const defaultBottomSheetMessages: BottomSheetMessages =
     },
   );
 
-const Z_INDEX = 300;
+const Z_INDEX = layer.sheet;
 
 /**
  * 将 heightMode 转为面板上的高度 style。
@@ -195,6 +196,7 @@ export function BottomSheet(props: BottomSheetProps): JSXRenderable {
         props.class,
       )}
       style={{ zIndex: Z_INDEX }}
+      data-ui-layer="sheet"
       aria-hidden={!isOpen()}
     >
       <Overlay

@@ -20,6 +20,7 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "./controlled-open.ts";
+import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "./portal-host.ts";
 import {
   commitMaybeSignal,
@@ -92,8 +93,8 @@ export interface TourProps {
   keyboard?: boolean;
 }
 
-/** 高于文档站 sticky 顶栏与示例区内按钮，避免触发钮叠穿引导层 */
-const TOUR_Z_INDEX = 1100;
+/** 见 {@link layer.tour}。类名 `z-[1100]` 须保持字面量，供 Tailwind 扫描 */
+const TOUR_Z_INDEX = layer.tour;
 
 function resolveTarget(t: TourStep["target"]): HTMLElement | null {
   try {
@@ -377,6 +378,7 @@ export function Tour(props: TourProps): JSXRenderable {
       <div
         class={twMerge("fixed inset-0 z-[1100]", className)}
         style={{ zIndex: TOUR_Z_INDEX }}
+        data-ui-layer="tour"
         role="dialog"
         aria-modal="true"
         aria-labelledby={step.title != null ? titleId : undefined}

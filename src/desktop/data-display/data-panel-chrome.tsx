@@ -466,7 +466,7 @@ export const PG_CTRLS_CLS = "dp-pg-ctrls flex flex-wrap items-center gap-2";
 /** 条数文案（原 `.dp-range`） */
 export const RANGE_CLS = "dp-range dark:!text-[var(--dp-panel-muted,#cbd5e1)]";
 
-/** 全屏壳（原 `.dp-fs`） */
+/** 全屏壳（原 `.dp-fs`）。`!z-[9999]` 须保持字面量，数值等于 layer.dataPanelFullscreen */
 export const FS_CLS =
   "dp-fs !fixed !inset-0 !z-[9999] !m-0 !box-border !h-screen !max-h-screen !w-screen !max-w-screen !overflow-auto !rounded-none !bg-white !p-3 dark:!bg-slate-900 dark:!text-[var(--dp-panel-fg,#e2e8f0)] [&_.dp-card]:!min-h-[calc(100vh-1.5rem)] [&_.dp-card]:!rounded-none";
 

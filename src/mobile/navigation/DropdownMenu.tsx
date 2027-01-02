@@ -18,6 +18,7 @@ import {
   useContext,
 } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
+import { layer } from "../../layer.ts";
 import { MobilePortalHostContext } from "../MobilePortalHostScope.tsx";
 import { localizedDefaults } from "../../locale.ts";
 
@@ -117,7 +118,7 @@ export function DropdownMenu(props: DropdownMenuProps): JSXRenderable {
       data-open-key={() => openKey.value ?? ""}
       style={() =>
         openKey.value != null && getScopedHost != null
-          ? { zIndex: "130" }
+          ? { zIndex: String(layer.dropdownMenu) }
           : undefined}
     >
       <div class="relative z-20 flex border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">

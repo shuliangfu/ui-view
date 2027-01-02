@@ -50,6 +50,7 @@ import {
 import { FormItemControlIdContext } from "./form-item-control-id.ts";
 
 import { getFormPortalBodyHost } from "./form-portal-host.ts";
+import { layer, rteDialogZ, rteFullscreenZ } from "../../layer.ts";
 import { isDomElement, isHtmlElement } from "../dom-guards.ts";
 import {
   applyRteFontSize,
@@ -110,12 +111,17 @@ export { defaultRichTextEditorMessages } from "./rich-text-editor-types.ts";
 /**
  * 全屏根节点挂回原位用的占位注释。
  * 顶栏若是 flex 子项且 z-index 更高，编辑器留在正文层叠上下文里再高也盖不住。
- * 挂到 `document.body` 后用低于 Modal（300）和取色面板（1070）的层，弹层仍在上面。
+ * 挂到 `document.body` 之前先看祖先浮层：页面里用 {@link layer.rteFullscreen}，
+ * 在弹窗或抽屉里则抬到那一层遮罩之上。层级表在 `src/layer.ts`。
  */
 const rteFullscreenAnchors = new WeakMap<HTMLElement, Comment>();
 
-function liftRteFullscreen(root: HTMLElement): void {
-  if (rteFullscreenAnchors.has(root)) return;
+function liftRteFullscreen(root: HTMLElement): number {
+  if (rteFullscreenAnchors.has(root)) {
+    const current = Number.parseInt(root.style.zIndex, 10);
+    return Number.isFinite(current) ? current : layer.rteFullscreen;
+  }
+  const z = rteFullscreenZ(root);
   const parent = root.parentNode;
   const anchor = document.createComment("");
   if (parent && parent !== document.body) {
@@ -123,9 +129,10 @@ function liftRteFullscreen(root: HTMLElement): void {
   }
   document.body.appendChild(root);
   rteFullscreenAnchors.set(root, anchor);
-  root.style.zIndex = "200";
+  root.style.zIndex = String(z);
   /** 全屏铺满视口，圆角会把顶边裁出缺口；退出时清掉，恢复类上的 rounded-lg */
   root.style.borderRadius = "0";
+  return z;
 }
 
 function restoreRteFullscreen(root: HTMLElement): void {
@@ -281,6 +288,8 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
    * 根节点是否处于 `rte-fullscreen`，与全屏按钮的图标、`title` / `aria-label` 同步。
    */
   const rteFullscreen = createSignal(false);
+  /** 当前全屏壳的 z-index。编辑器自己的弹层要比它再高一档 */
+  const rteFullscreenLayerZ = createSignal<number>(layer.rteFullscreen);
   /**
    * 为 true 时主区域显示 HTML 源码 `<textarea>`，与 {@link rteSourceHtml} 同步；为 false 时为 contenteditable 可视化编辑。
    */
@@ -592,10 +601,11 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
           const on = !root.classList.contains("rte-fullscreen");
           if (on) {
             root.classList.add("rte-fullscreen");
-            liftRteFullscreen(root);
+            rteFullscreenLayerZ.value = liftRteFullscreen(root);
           } else {
             restoreRteFullscreen(root);
             root.classList.remove("rte-fullscreen");
+            rteFullscreenLayerZ.value = layer.rteFullscreen;
           }
           /** 切换后同步 signal，工具栏重绘为「退出全屏」图标与文案 */
           rteFullscreen.value = on;
@@ -1007,6 +1017,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
       () => (
         <Modal
           open
+          zIndex={rteDialogZ(rteFullscreenLayerZ.value)}
           onClose={closeLinkUrlModal}
           title={m.linkModal.title}
           width="sm"
@@ -1097,6 +1108,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
           return (
             <Modal
               open
+              zIndex={rteDialogZ(rteFullscreenLayerZ.value)}
               onClose={closeRteAuxModal}
               title={m.imageModal.title}
               width="sm"
@@ -1139,6 +1151,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
           return (
             <Modal
               open
+              zIndex={rteDialogZ(rteFullscreenLayerZ.value)}
               onClose={closeRteAuxModal}
               title={k === "tableHeader"
                 ? m.tableModal.headerTitle
@@ -1198,6 +1211,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
           return (
             <Modal
               open
+              zIndex={rteDialogZ(rteFullscreenLayerZ.value)}
               onClose={closeRteAuxModal}
               title={m.exportModal.title}
               width="sm"
@@ -1239,6 +1253,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
           return (
             <Modal
               open
+              zIndex={rteDialogZ(rteFullscreenLayerZ.value)}
               onClose={closeRteAuxModal}
               title={m.shortcutsModal.title}
               width="sm"
@@ -1266,6 +1281,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
           return (
             <Modal
               open
+              zIndex={rteDialogZ(rteFullscreenLayerZ.value)}
               onClose={closeRteAuxModal}
               title={m.infoModal.title}
               width="sm"
@@ -2153,6 +2169,10 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
         !hideFocusRing && !error &&
           "has-[[data-rte-editor]:focus]:border-blue-500 dark:has-[[data-rte-editor]:focus]:border-blue-400 has-[[data-rte-source-editor]:focus]:border-blue-500 dark:has-[[data-rte-source-editor]:focus]:border-blue-400",
         error && controlErrorBorder,
+        /**
+         * `z-[200]` 是页面全屏的兜底，须保持字面量。
+         * 弹窗里全屏由 lift 写入更高的行内 z-index，盖过这个类。
+         */
         "[&.rte-fullscreen]:fixed [&.rte-fullscreen]:inset-0 [&.rte-fullscreen]:z-[200] [&.rte-fullscreen]:rounded-none [&.rte-fullscreen]:bg-white [&.rte-fullscreen]:dark:bg-slate-900 [&.rte-fullscreen]:flex [&.rte-fullscreen]:flex-col",
         className,
       )}

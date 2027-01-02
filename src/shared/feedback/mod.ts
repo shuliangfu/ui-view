@@ -70,6 +70,9 @@ export type { ResultProps, ResultStatus } from "./Result.tsx";
 export { defaultOverlayMessages, Overlay } from "./Overlay.tsx";
 export type { OverlayProps } from "./Overlay.tsx";
 
+export { layer, layerGap, rteDialogZ, rteFullscreenZ } from "../../layer.ts";
+export type { LayerName } from "../../layer.ts";
+
 export { NoticeBar } from "./NoticeBar.tsx";
 export type {
   NoticeBarDirection,

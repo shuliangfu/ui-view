@@ -1,6 +1,6 @@
 {
   "name": "@dreamer/ui-view",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "View framework UI components for Dreamer. Desktop and mobile with Tailwind v4 and light/dark theme.",
   "type": "module",
   "license": "Apache-2.0",
@@ -11,6 +11,7 @@
     "./config-provider": "./src/desktop/config-provider/mod.ts",
     "./data-display": "./src/desktop/data-display/mod.ts",
     "./feedback": "./src/desktop/feedback/mod.ts",
+    "./layer": "./src/layer.ts",
     "./layout": "./src/desktop/layout/mod.ts",
     "./navigation": "./src/desktop/navigation/mod.ts",
     "./charts": "./src/desktop/charts/mod.ts",

@@ -26,6 +26,7 @@ import type {
   MessageType,
 } from "./message-store.ts";
 import { messageList } from "./message-store.ts";
+import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "./portal-host.ts";
 import { localizedDefaults } from "../../locale.ts";
 
@@ -67,8 +68,8 @@ function MessageItemEl({ item }: { item: MessageItem }) {
   );
 }
 
-/** 与 Toast/Notification 同级最高层级 */
-const MESSAGE_Z_INDEX = 2147483647;
+/** 见 {@link layer.message} */
+const MESSAGE_Z_INDEX = layer.message;
 
 export interface MessageMessages {
   /** 有待展示条目时容器 live region 的 aria-label */

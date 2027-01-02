@@ -16,6 +16,7 @@
  * | `@dreamer/ui-view/config-provider` | 全局主题/配置 |
  * | `@dreamer/ui-view/data-display` | 桌面数据展示（含 Table） |
  * | `@dreamer/ui-view/feedback` | 桌面反馈：弹窗、抽屉、Toast/Message/Notification 等 |
+ * | `@dreamer/ui-view/layer` | 视口浮层层级。桌面、移动端共用 `src/layer.ts` |
  * | `@dreamer/ui-view/layout` | 布局：容器、栅格、Tabs、Accordion 等 |
  * | `@dreamer/ui-view/navigation` | 桌面导航：菜单、分页、下拉、锚点等 |
  * | `@dreamer/ui-view/charts` | Chart.js 封装图表 |

@@ -5,6 +5,7 @@
 import "./happy-dom-setup.ts";
 import { describe, expect, it } from "@dreamer/test";
 import { mount } from "@dreamer/view";
+import { layer, layerGap } from "../../src/layer.ts";
 import { RichTextEditor } from "../../src/shared/form/RichTextEditor.tsx";
 
 function turn(): Promise<void> {
@@ -37,7 +38,7 @@ describe("RichTextEditor fullscreen", () => {
       await turn();
       expect(root.classList.contains("rte-fullscreen")).toBe(true);
       expect(root.parentNode).toBe(document.body);
-      expect(root.style.zIndex).toBe("200");
+      expect(root.style.zIndex).toBe(String(layer.rteFullscreen));
       expect(Number.parseFloat(root.style.borderRadius)).toBe(0);
       const exit = document.body.querySelector(
         'button[aria-label="退出全屏"]',
@@ -52,6 +53,45 @@ describe("RichTextEditor fullscreen", () => {
     } finally {
       stop();
       shell.remove();
+    }
+  });
+
+  it("在弹窗里全屏时盖住遮罩", async () => {
+    const modal = document.createElement("div");
+    modal.setAttribute("data-ui-modal-panel", "");
+    modal.style.zIndex = String(layer.modal);
+    const slot = document.createElement("div");
+    modal.append(slot);
+    document.body.appendChild(modal);
+    const stop = mount(
+      () => <RichTextEditor toolbarPreset="simple" />,
+      slot,
+    );
+    try {
+      await turn();
+      const root = slot.querySelector("[id$='-root']") as HTMLElement | null;
+      if (!root) throw new Error("editor root missing");
+      const button = root.querySelector(
+        'button[aria-label="全屏"]',
+      ) as HTMLButtonElement | null;
+      if (!button) throw new Error("fullscreen button missing");
+      button.click();
+      await turn();
+      const above = layer.modal + layerGap.rteFullscreenAboveHost;
+      expect(root.parentNode).toBe(document.body);
+      expect(root.style.zIndex).toBe(String(above));
+      expect(above).toBeGreaterThan(layer.modal);
+      const exit = document.body.querySelector(
+        'button[aria-label="退出全屏"]',
+      ) as HTMLButtonElement | null;
+      if (!exit) throw new Error("exit button missing");
+      exit.click();
+      await turn();
+      expect(root.parentNode).toBe(slot);
+      expect(root.style.zIndex).toBe("");
+    } finally {
+      stop();
+      modal.remove();
     }
   });
 });

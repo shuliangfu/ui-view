@@ -21,9 +21,10 @@ import {
   loadedPopFixed,
 } from "../../shared/feedback/pop-fixed-load.ts";
 import { localizedDefaults } from "../../locale.ts";
+import { layer } from "../../layer.ts";
 
-/** 高于文档站 sticky 顶栏／main `z-10`、与 Dropdown 浮层同级 */
-const CONTEXT_MENU_Z_INDEX = "99999";
+/** 见 {@link layer.contextMenu}，与桌面下拉同档 */
+const CONTEXT_MENU_Z_INDEX = String(layer.contextMenu);
 
 export interface ContextMenuItem {
   key: string;
