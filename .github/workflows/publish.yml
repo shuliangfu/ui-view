@@ -20,11 +20,12 @@ jobs:
         with:
           deno-version: v2.9
 
+      # Deno 2.9 只缓存或检查包入口时会改写 deno.lock，随后 deno publish 因工作区不干净中止。
       - name: Cache dependencies
-        run: deno cache src/mod.ts plugin.ts
+        run: deno cache --no-lock src/mod.ts plugin.ts
 
       - name: Check
-        run: deno check src/
+        run: deno check --no-lock src/
 
       - name: Lint
         run: deno lint src/
