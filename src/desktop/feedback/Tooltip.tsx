@@ -1,7 +1,7 @@
 /**
  * Tooltip 悬停提示（View）。
  * 桌面常用：默认悬停显示气泡，也可 `trigger="click"` / `"focus"`；支持 placement、箭头。
- * `placement="auto"` 时优选上方，边挡住则朝相反方向展开，箭头跟随实际方位。
+ * 优选方位被浏览器视口或裁切容器挡住时改到相反方向，箭头跟随实际方位。`auto` 优选上方。
  * 展开默认内部维护，也可传受控 `open` + `onOpenChange`。
  *
  * **布局**：有可用 `document.body` 时，气泡经 {@link createPortal} 挂到 body，`position:fixed` + 视口坐标，
@@ -23,7 +23,6 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
-import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
 import type {
   AutoPopPlacement,
@@ -39,7 +38,7 @@ import {
 } from "../../shared/feedback/pop-fixed-load.ts";
 import { localizedDefaults } from "../../locale.ts";
 
-/** 含 `auto`：优选上方并在贴边时翻转；写死方位不翻转 */
+/** 含 `auto`：优选上方；写死方位同样在被视口或裁切容器挡住时翻到对侧 */
 export type TooltipPlacement = AutoPopPlacement;
 
 export interface TooltipMessages {
@@ -328,6 +327,7 @@ export function Tooltip(props: TooltipProps): JSXRenderable {
       popup: measured ?? popupSize.value,
       autoPrefers: "top",
       gap: TOOLTIP_VIEWPORT_GAP_PX,
+      anchor: el,
     });
     if (resolvedPlacement.value !== resolved) {
       resolvedPlacement.value = resolved;
@@ -519,7 +519,7 @@ export function Tooltip(props: TooltipProps): JSXRenderable {
             left: st.left,
             top: st.top,
             transform: st.transform,
-            zIndex: String(layer.popover),
+            zIndex: "100000",
           }}
           ref={(node: HTMLElement | null) => {
             if (node == null) {

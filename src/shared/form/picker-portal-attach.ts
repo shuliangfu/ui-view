@@ -3,18 +3,16 @@
  * 几何计算、时间列和点外关闭在 {@link ./picker-portal-utils.ts}，展开视口浮层时再加载。
  */
 
-import { layer } from "../../layer.ts";
-
 /**
  * Tailwind CSS **v4**：`z-*` 对任意整数会生成工具类，**写 `z-1070` 即 `z-index:1070`**。
- * 必须是完整字面量，扫描器才能生成 CSS。数值等于 {@link layer.picker}。
+ * v4 任意整数档可直接写 `z-1070`（不必 `z-[1070]`）；与编辑器 Tailwind 提示一致。
  */
 export const pickerPortalZClass = "z-1070";
 
 /**
- * 弹层 `z-index` 内联值。见 {@link layer.pickerOverlay}，不依赖 Tailwind 是否扫描到本文件。
+ * 弹层 `z-index` 内联值：高于文档站内常见控件，且不依赖 Tailwind 是否扫描到本文件。
  */
-export const pickerOverlayZIndexInline = String(layer.pickerOverlay);
+export const pickerOverlayZIndexInline = "100000";
 
 /** 视口定位浮层的标记，供点外部关闭把挂到 `body` 的面板仍视为内部。 */
 export const PICKER_OVERLAY_ATTR = "data-ui-picker-overlay";

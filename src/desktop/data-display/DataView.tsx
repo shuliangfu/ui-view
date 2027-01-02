@@ -148,15 +148,18 @@ import {
   bool,
   Btn,
   CARD_STYLE,
+  dataPanelDialogZ,
   type DataTitleType,
   FS_CLS,
   g,
   headerBarCls,
+  liftDataPanelFullscreen,
   onServer,
   POP_OVERLAY_CLS,
   printHtml,
   readDataPanelPrefs,
   refreshers,
+  restoreDataPanelFullscreen,
   TABLE_WRAP_BELOW_ALERT_CLS,
   TABLE_WRAP_CLS,
   TB_FIRST_STYLE,
@@ -603,6 +606,9 @@ export function DataView(props: DataViewProps): JSXRenderable {
   const record = createSignal<Row | null>(props.data ?? null);
   const loading = createSignal(false);
   const panelFs = createSignal(false);
+  /** 全屏壳当前 z-index。页面 200；在弹窗或抽屉里为宿主再加 20。 */
+  const panelLayerZ = createSignal(200);
+  let panelShell: HTMLElement | null = null;
   const alertState = createDataAlertState();
   const noticeBarState = createDataNoticeBarState();
   const formOpen = createSignal(false);
@@ -1027,12 +1033,28 @@ export function DataView(props: DataViewProps): JSXRenderable {
 
   function applyFullscreenChrome(on: boolean): void {
     panelFs.value = on;
+    const el = panelShell;
+    if (el) {
+      if (on) panelLayerZ.value = liftDataPanelFullscreen(el);
+      else {
+        restoreDataPanelFullscreen(el);
+        panelLayerZ.value = 200;
+      }
+    }
     try {
       if (g.document?.body) {
         g.document.body.style.overflow = on ? "hidden" : "";
       }
     } catch { /* ignore */ }
   }
+  /** 面板自己的弹窗：调用方传入的 z-index 与全屏壳之上一档，取较大值。 */
+  const panelModalZ = (
+    passed: number | (() => number) | undefined,
+  ): number => {
+    const need = dataPanelDialogZ(panelLayerZ.value);
+    const n = typeof passed === "function" ? passed() : passed;
+    return n != null && Number.isFinite(n) ? Math.max(n, need) : need;
+  };
   function setPanelFullscreen(on: boolean): void {
     applyFullscreenChrome(on);
     void writeDataPanelPrefs(key, { fullscreen: on });
@@ -1264,6 +1286,7 @@ export function DataView(props: DataViewProps): JSXRenderable {
   onCleanup(() => {
     refreshers.delete(key);
     viewHandles.delete(key);
+    if (panelShell) restoreDataPanelFullscreen(panelShell);
     try {
       if (g.document?.body) g.document.body.style.overflow = "";
     } catch { /* ignore */ }
@@ -2121,6 +2144,9 @@ export function DataView(props: DataViewProps): JSXRenderable {
   return (
     <div class="contents" data-testid={`panel-${key}`}>
       <div
+        ref={(el: HTMLElement | null) => {
+          if (el) panelShell = el;
+        }}
         class={() => (panelFs.value ? FS_CLS : "flex h-full min-h-0 flex-col")}
         data-dv-shell={key}
         data-testid="dv-shell"
@@ -2220,6 +2246,7 @@ export function DataView(props: DataViewProps): JSXRenderable {
         keyboard
         destroyOnClose
         {...props.form?.modal}
+        zIndex={() => panelModalZ(props.form?.modal?.zIndex)}
         open={formOpen}
         title={() => {
           const ft = props.form?.title;

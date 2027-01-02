@@ -2,7 +2,7 @@
  * ContextMenu 右键菜单（View）。
  * 在触发区 `contextmenu` 时弹出；经 {@link Portal} 挂 `document.body` + `fixed` + 行内高 z-index，
  * 避免祖先 `overflow`／层叠上下文裁切（docs `main` 为 `overflow-y-auto`）。
- * 默认按点击坐标向右下展开；右边挡住则向左，下边挡住则向上（与 Popconfirm 等共享 {@link resolvePointFixedPosition}）。
+ * 默认按点击坐标向右下展开；右边或下边被视口或裁切容器挡住则向左、向上（与 {@link resolvePointFixedPosition} 同规则）。
  * 旧实现用无效 Tailwind `z-400`（未进 CSS）+ 命令式 `createPortal` 时机不稳，菜单常落在触发区内被裁切。
  */
 
@@ -21,10 +21,9 @@ import {
   loadedPopFixed,
 } from "../../shared/feedback/pop-fixed-load.ts";
 import { localizedDefaults } from "../../locale.ts";
-import { layer } from "../../layer.ts";
 
-/** 见 {@link layer.contextMenu}，与桌面下拉同档 */
-const CONTEXT_MENU_Z_INDEX = String(layer.contextMenu);
+/** 高于文档站 sticky 顶栏／main `z-10`、与 Dropdown 浮层同级 */
+const CONTEXT_MENU_Z_INDEX = "99999";
 
 export interface ContextMenuItem {
   key: string;
@@ -76,20 +75,24 @@ export function ContextMenu(props: ContextMenuProps): JSXRenderable {
   const menuSize = createSignal<PopSize>({ width: 0, height: 0 });
   let menuEl: HTMLElement | null = null;
   let clickPoint = { x: 0, y: 0 };
+  let pointAnchor: Element | null = null;
 
   const applyPointPosition = (size: PopSize) => {
     if (typeof globalThis.window === "undefined") {
       pos.value = { ...clickPoint };
       return;
     }
+    const viewport = {
+      width: globalThis.window.innerWidth,
+      height: globalThis.window.innerHeight,
+    };
     const next = loadedPopFixed().resolvePointFixedPosition(
       clickPoint.x,
       clickPoint.y,
       size,
-      {
-        width: globalThis.window.innerWidth,
-        height: globalThis.window.innerHeight,
-      },
+      viewport,
+      0,
+      loadedPopFixed().visiblePopBounds(pointAnchor, 0, viewport),
     );
     pos.value = { x: next.x, y: next.y };
   };
@@ -97,6 +100,7 @@ export function ContextMenu(props: ContextMenuProps): JSXRenderable {
   const onContext = (e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    pointAnchor = e.currentTarget instanceof Element ? e.currentTarget : null;
     clickPoint = { x: e.clientX, y: e.clientY };
     menuSize.value = { width: 0, height: 0 };
     void ensurePopFixedStyle().then(() => {
@@ -183,14 +187,17 @@ export function ContextMenu(props: ContextMenuProps): JSXRenderable {
         ) {
           return "bottomLeft";
         }
+        const viewport = {
+          width: globalThis.window.innerWidth,
+          height: globalThis.window.innerHeight,
+        };
         const resolved = loadedPopFixed().resolvePointFixedPosition(
           clickPoint.x,
           clickPoint.y,
           s,
-          {
-            width: globalThis.window.innerWidth,
-            height: globalThis.window.innerHeight,
-          },
+          viewport,
+          0,
+          loadedPopFixed().visiblePopBounds(pointAnchor, 0, viewport),
         );
         const y = resolved.flippedY ? "top" : "bottom";
         // 相对点击点：未翻转时向右下展开，左上角对齐点击坐标

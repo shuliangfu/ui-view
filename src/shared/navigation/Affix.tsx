@@ -10,10 +10,8 @@ import { createPortal } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import { isHtmlElement } from "../dom-guards.ts";
 import { uiViewClientLogger } from "../../client-logger.ts";
-import { layer } from "../../layer.ts";
-
-/** 见 {@link layer.affix}，高于常见顶栏 */
-const AFFIX_PORTAL_Z = layer.affix;
+/** 浮层 z-index：高于顶栏 z-50 和回到顶部 100，低于页面全屏 200 和弹窗 300。 */
+const AFFIX_PORTAL_Z = 160;
 
 /**
  * 调试日志：需要排障时改为 `true`，平时保持 `false`。

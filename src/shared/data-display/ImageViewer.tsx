@@ -41,7 +41,6 @@ import { IconRotateCcw } from "../basic/icons/RotateCcw.tsx";
 import { IconRotateCw } from "../basic/icons/RotateCw.tsx";
 import { IconZoomIn } from "../basic/icons/ZoomIn.tsx";
 import { IconZoomOut } from "../basic/icons/ZoomOut.tsx";
-import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "../feedback/portal-host.ts";
 import { isHtmlElement } from "../dom-guards.ts";
 import { localizedDefaults } from "../../locale.ts";
@@ -427,8 +426,11 @@ function viewerWheelHitsChrome(target: EventTarget | null): boolean {
 }
 const ROTATE_STEP = 90;
 
-/** 见 {@link layer.imageViewer}，与消息、通知同档 */
-const IMAGE_VIEWER_Z = layer.imageViewer;
+/**
+ * 全屏层 z-index。与 Toast / Message 相同，取有符号 32 位上限，
+ * 高于页面顶栏、选择器浮层（100000）和加载遮罩（99999）。
+ */
+const IMAGE_VIEWER_Z = 2147483647;
 
 /**
  * 主图叠化时长（毫秒）：略长以便肉眼分辨叠化；新图在上 `opacity 0→1` 盖在旧图之上，旧图保持不透明以免透出黑底。

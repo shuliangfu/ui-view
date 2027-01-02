@@ -2,20 +2,18 @@
  * Portal + `position: fixed` 下 Popover / Popconfirm 等的视口定位计算。
  * 与原先在 `relative` 容器内 `absolute` + `top-full` 等类名的几何语义一致（`mt-2`/`mb-2` 等 8px 间隔）。
  *
- * 共享 **auto 翻转**：优选方向空间不够就朝相反方向开（上挡→下、右挡→左，依次类推）。
- * 写死的具体方位（`top` / `bottomLeft` 等）保持原几何，不自动翻转。
+ * 共享翻转：优选方向被浏览器视口或裁切容器挡住，就朝相反方向开（上挡→下、右挡→左）。
+ * 写死方位仍是优选方向；该侧放得下就保持，放不下才翻。浮层尺寸未知时不翻。
  */
-
-import { layer } from "../../layer.ts";
 
 /** 与 Tailwind `m-2` 竖向/横向与触发器外缘的默认间距（px）一致 */
 export const PORTAL_POP_GAP_PX = 8;
 
 /**
  * 挂到 `document.body` 的 Popover / Popconfirm 浮层 z-index。
- * 数值见 {@link layer.popover}，高于弹窗与弹窗全屏。
+ * 须高于 Modal 常驻 300 与全屏 9999，否则在弹层内打开时会落到遮罩下面。
  */
-export const POP_OVERLAY_Z_INDEX = String(layer.popover);
+export const POP_OVERLAY_Z_INDEX = "100000";
 
 export type FullPopStylePlacement =
   | "top"
@@ -46,10 +44,21 @@ export interface ViewportSize {
   height: number;
 }
 
+/**
+ * 浮层允许出现的可见矩形（视口坐标）。
+ * 一般是浏览器视口与触发器各裁切祖先的交集。
+ */
+export interface PopBounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export interface ResolveAutoPopPlacementOptions {
   /** 触发器 `getBoundingClientRect()` */
   trigger: DOMRect;
-  /** 调用方声明的方位；仅 `"auto"` 时才会翻转 */
+  /** 调用方声明的方位；`"auto"` 与写死方位在被挡住时都会翻转 */
   preferred: AutoPopPlacement;
   /** `preferred === "auto"` 时优先尝试的具体方位，默认 `"top"` */
   autoPrefers?: FullPopStylePlacement;
@@ -59,8 +68,17 @@ export interface ResolveAutoPopPlacementOptions {
   gap?: number;
   /** 视口，缺省时读 `window`；无 window 则视为 1024×768 */
   viewport?: ViewportSize;
-  /** 视口内边距，默认 0 */
+  /** 视口内边距，默认 0。已传入 {@link bounds} 时由 bounds 自行包含内边距 */
   padding?: number;
+  /**
+   * 可见区域。缺省时若有 {@link anchor} 则按裁切祖先计算，否则用视口。
+   */
+  bounds?: PopBounds;
+  /**
+   * 触发器节点。用来把 `overflow` 不是 `visible` 的祖先并进可见区域。
+   * 从父级向上走，避免把浮层自己的 `overflow-auto` 当成裁切边界。
+   */
+  anchor?: Element | null;
 }
 
 /**
@@ -252,14 +270,26 @@ export function popBoxForPlacement(
 
 function overflowOf(
   box: { top: number; left: number; right: number; bottom: number },
-  viewport: ViewportSize,
-  padding: number,
+  bounds: PopBounds,
 ): { top: number; left: number; right: number; bottom: number; total: number } {
-  const left = Math.max(0, padding - box.left);
-  const top = Math.max(0, padding - box.top);
-  const right = Math.max(0, box.right - (viewport.width - padding));
-  const bottom = Math.max(0, box.bottom - (viewport.height - padding));
+  const left = Math.max(0, bounds.left - box.left);
+  const top = Math.max(0, bounds.top - box.top);
+  const right = Math.max(0, box.right - bounds.right);
+  const bottom = Math.max(0, box.bottom - bounds.bottom);
   return { top, left, right, bottom, total: left + top + right + bottom };
+}
+
+/** 把视口宽高收成带内边距的可见矩形。 */
+export function viewportPopBounds(
+  viewport: ViewportSize,
+  padding: number = 0,
+): PopBounds {
+  return {
+    left: padding,
+    top: padding,
+    right: viewport.width - padding,
+    bottom: viewport.height - padding,
+  };
 }
 
 function fallbackViewport(): ViewportSize {
@@ -277,19 +307,14 @@ function pickLeastOverflow(
   candidates: FullPopStylePlacement[],
   preferred: FullPopStylePlacement,
   popup: PopSize,
-  viewport: ViewportSize,
+  bounds: PopBounds,
   gap: number,
-  padding: number,
   axis: "vertical" | "horizontal" | "all",
 ): FullPopStylePlacement {
   let best = preferred;
   let bestScore = Number.POSITIVE_INFINITY;
   for (const c of candidates) {
-    const ov = overflowOf(
-      popBoxForPlacement(trigger, c, popup, gap),
-      viewport,
-      padding,
-    );
+    const ov = overflowOf(popBoxForPlacement(trigger, c, popup, gap), bounds);
     const score = axis === "vertical"
       ? ov.top + ov.bottom
       : axis === "horizontal"
@@ -304,11 +329,122 @@ function pickLeastOverflow(
   return best;
 }
 
+const POP_OVERFLOW_CLIP_VALUES = new Set([
+  "hidden",
+  "auto",
+  "scroll",
+  "clip",
+  "overlay",
+]);
+
+function popOverflowValueClips(value: string): boolean {
+  return POP_OVERFLOW_CLIP_VALUES.has(value);
+}
+
+function popClassNameOf(el: Element): string {
+  const cls = el.className;
+  if (typeof cls === "string") return cls;
+  return (cls as { baseVal?: string } | null)?.baseVal ?? "";
+}
+
+function popReadComputedStyle(el: Element): CSSStyleDeclaration | null {
+  const view = el.ownerDocument?.defaultView;
+  const fn = view && typeof view.getComputedStyle === "function"
+    ? view.getComputedStyle.bind(view)
+    : typeof globalThis.getComputedStyle === "function"
+    ? globalThis.getComputedStyle.bind(globalThis)
+    : null;
+  if (!fn) return null;
+  try {
+    return fn(el);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * 在视口内为 `"auto"`（或已解析的优选方位）选择最终具体方位：
- * 主轴空间不够则翻到对侧；交叉轴被裁则改为朝内的对齐（如居中偏右溢出 → `*Right`，向左展开）。
+ * 这个祖先会不会把内部绝对定位浮层裁掉。
+ * `html` / `body` 的页面滚动不算，否则所有弹出都会被收成文档框。
+ */
+function elementClipsPopOverlay(el: HTMLElement): boolean {
+  if (
+    el.hasAttribute("data-ui-modal-panel") ||
+    el.hasAttribute("data-ui-modal-body")
+  ) {
+    return true;
+  }
+  if (
+    popOverflowValueClips(el.style.overflow) ||
+    popOverflowValueClips(el.style.overflowX) ||
+    popOverflowValueClips(el.style.overflowY)
+  ) {
+    return true;
+  }
+  const st = popReadComputedStyle(el);
+  if (
+    st &&
+    (popOverflowValueClips(st.overflow) ||
+      popOverflowValueClips(st.overflowX) ||
+      popOverflowValueClips(st.overflowY))
+  ) {
+    return true;
+  }
+  return /(?:^|\s)overflow-(?:x-|y-)?(?:hidden|auto|scroll|clip)(?:\s|$)/
+    .test(popClassNameOf(el));
+}
+
+function intersectPopBounds(a: PopBounds, b: PopBounds): PopBounds | null {
+  const next = {
+    left: Math.max(a.left, b.left),
+    top: Math.max(a.top, b.top),
+    right: Math.min(a.right, b.right),
+    bottom: Math.min(a.bottom, b.bottom),
+  };
+  if (next.right <= next.left || next.bottom <= next.top) return null;
+  return next;
+}
+
+/**
+ * 触发器周围真正看得见的矩形：视口（含内边距）再与裁切祖先相交。
+ * 没有锚点时只返回视口。页面滚动的 `html` / `body` 不参与。
  *
- * 仅当 `preferred === "auto"` 时翻转；写死方位原样返回。
+ * @param anchor - 触发器；从父级向上找裁切容器
+ * @param padding - 视口内边距
+ * @param viewport - 缺省时读 `window`
+ */
+export function visiblePopBounds(
+  anchor: Element | null | undefined,
+  padding: number = 0,
+  viewport?: ViewportSize,
+): PopBounds {
+  let bounds = viewportPopBounds(viewport ?? fallbackViewport(), padding);
+  if (anchor == null) return bounds;
+  const doc = anchor.ownerDocument;
+  const body = doc?.body ?? null;
+  const root = doc?.documentElement ?? null;
+  let cur: HTMLElement | null = anchor.parentElement;
+  while (cur && cur !== body && cur !== root) {
+    if (elementClipsPopOverlay(cur)) {
+      const r = cur.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        const next = intersectPopBounds(bounds, {
+          left: r.left,
+          top: r.top,
+          right: r.right,
+          bottom: r.bottom,
+        });
+        if (next) bounds = next;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return bounds;
+}
+
+/**
+ * 为声明方位选择最终具体方位：主轴被挡住则翻到对侧；
+ * 交叉轴被裁则改为朝内的对齐（如居中偏右溢出 → `*Right`，向左展开）。
+ * 写死方位同样翻转；尺寸未知时由调用方提前返回，不进这里。
  *
  * @param options - 触发器、优选方位与浮层尺寸
  */
@@ -317,28 +453,37 @@ export function resolveAutoPopPlacement(
 ): FullPopStylePlacement {
   const preferred = options.preferred;
   const autoPrefers = options.autoPrefers ?? "top";
-  if (preferred !== "auto") return preferred;
+  const concrete = preferred === "auto" ? autoPrefers : preferred;
   const popup = options.popup;
-  if (!(popup.width > 0) || !(popup.height > 0)) return autoPrefers;
+  if (!(popup.width > 0) || !(popup.height > 0)) return concrete;
+  const viewport = options.viewport ?? fallbackViewport();
+  const padding = options.padding ?? 0;
+  const bounds = options.bounds ??
+    (options.anchor != null
+      ? visiblePopBounds(options.anchor, padding, viewport)
+      : viewportPopBounds(viewport, padding));
   return flipPlacementToFit(
-    autoPrefers,
+    concrete,
     options.trigger,
     popup,
-    options.viewport ?? fallbackViewport(),
+    viewport,
     options.gap ?? PORTAL_POP_GAP_PX,
-    options.padding ?? 0,
+    padding,
+    bounds,
   );
 }
 
 /**
- * 按「边挡住就朝相反方向」规则，从具体优选方位得到最终方位（供 `auto` 与点菜单复用）。
+ * 按「边挡住就朝相反方向」规则，从具体优选方位得到最终方位。
+ * `bounds` 缺省时用视口加 `padding`。优选侧溢出更少（或一样）时保持原侧。
  *
  * @param preferred - 优选具体方位
  * @param trigger - 触发器矩形
  * @param popup - 浮层尺寸
- * @param viewport - 视口
+ * @param viewport - 视口；传入 `bounds` 时只作缺省回退
  * @param gap - 间距
- * @param padding - 视口内边距
+ * @param padding - 视口内边距；已传入 `bounds` 时不再叠加
+ * @param bounds - 可见区域；缺省则由视口与 padding 生成
  */
 export function flipPlacementToFit(
   preferred: FullPopStylePlacement,
@@ -347,19 +492,19 @@ export function flipPlacementToFit(
   viewport: ViewportSize,
   gap: number = PORTAL_POP_GAP_PX,
   padding: number = 0,
+  bounds?: PopBounds,
 ): FullPopStylePlacement {
+  const limit = bounds ?? viewportPopBounds(viewport, padding);
   let next = preferred;
   if (isVerticalPlacement(preferred)) {
     const opp = oppositePopPlacement(preferred);
     const prefOv = overflowOf(
       popBoxForPlacement(trigger, preferred, popup, gap),
-      viewport,
-      padding,
+      limit,
     );
     const oppOv = overflowOf(
       popBoxForPlacement(trigger, opp, popup, gap),
-      viewport,
-      padding,
+      limit,
     );
     const prefMain = prefOv.top + prefOv.bottom;
     const oppMain = oppOv.top + oppOv.bottom;
@@ -369,22 +514,19 @@ export function flipPlacementToFit(
       verticalAlignments(next),
       next,
       popup,
-      viewport,
+      limit,
       gap,
-      padding,
       "horizontal",
     );
   } else {
     const opp = oppositePopPlacement(preferred);
     const prefOv = overflowOf(
       popBoxForPlacement(trigger, preferred, popup, gap),
-      viewport,
-      padding,
+      limit,
     );
     const oppOv = overflowOf(
       popBoxForPlacement(trigger, opp, popup, gap),
-      viewport,
-      padding,
+      limit,
     );
     const prefMain = prefOv.left + prefOv.right;
     const oppMain = oppOv.left + oppOv.right;
@@ -394,9 +536,8 @@ export function flipPlacementToFit(
       horizontalAlignments(next),
       next,
       popup,
-      viewport,
+      limit,
       gap,
-      padding,
       "vertical",
     );
   }
@@ -511,7 +652,7 @@ export function computePopFixedStyle(
  * @param tr - 触发器矩形
  * @param preferred - 声明方位（可 `auto`）
  * @param popup - 已测得的浮层尺寸；未知时传 `{ width: 0, height: 0 }`
- * @param options - `autoPrefers` / `gap` / `viewport` / `padding`
+ * @param options - `autoPrefers` / `gap` / `viewport` / `padding` / `bounds` / `anchor`
  */
 export function computeAutoPopFixedStyle(
   tr: DOMRect,
@@ -519,7 +660,7 @@ export function computeAutoPopFixedStyle(
   popup: PopSize,
   options?: Pick<
     ResolveAutoPopPlacementOptions,
-    "autoPrefers" | "gap" | "viewport" | "padding"
+    "autoPrefers" | "gap" | "viewport" | "padding" | "bounds" | "anchor"
   >,
 ): { style: Record<string, string>; placement: FullPopStylePlacement } {
   const placement = resolveAutoPopPlacement({
@@ -530,19 +671,22 @@ export function computeAutoPopFixedStyle(
     gap: options?.gap,
     viewport: options?.viewport,
     padding: options?.padding,
+    bounds: options?.bounds,
+    anchor: options?.anchor,
   });
   return { style: computePopFixedStyle(tr, placement), placement };
 }
 
 /**
  * 右键菜单等「点坐标」浮层：默认向点击处右下展开；右边挡住则向左，下边挡住则向上；
- * 仍溢出时再夹入视口内边距。
+ * 仍溢出时再夹入可见区域内边距。传入 `bounds` 时按裁切容器而不是整窗。
  *
  * @param x - 视口 X（通常是 `clientX`）
  * @param y - 视口 Y（通常是 `clientY`）
  * @param size - 菜单尺寸；未知时先落在点上且不翻转
  * @param viewport - 视口
  * @param padding - 视口内边距，默认 0
+ * @param bounds - 可见区域；缺省则由视口与 padding 生成
  */
 export function resolvePointFixedPosition(
   x: number,
@@ -550,34 +694,36 @@ export function resolvePointFixedPosition(
   size: PopSize,
   viewport: ViewportSize,
   padding: number = 0,
+  bounds?: PopBounds,
 ): { x: number; y: number; flippedX: boolean; flippedY: boolean } {
-  const vw = viewport.width;
-  const vh = viewport.height;
-  const maxX = Math.max(padding, vw - padding);
-  const maxY = Math.max(padding, vh - padding);
+  const limit = bounds ?? viewportPopBounds(viewport, padding);
+  const minX = limit.left;
+  const minY = limit.top;
+  const maxX = limit.right;
+  const maxY = limit.bottom;
   let left = x;
   let top = y;
   let flippedX = false;
   let flippedY = false;
   if (size.width > 0) {
-    if (x + size.width > maxX && x - size.width >= padding) {
+    if (x + size.width > maxX && x - size.width >= minX) {
       left = x - size.width;
       flippedX = true;
     } else if (x + size.width > maxX) {
-      left = Math.max(padding, maxX - size.width);
+      left = Math.max(minX, maxX - size.width);
       flippedX = true;
     }
-    if (left < padding) left = padding;
+    if (left < minX) left = minX;
   }
   if (size.height > 0) {
-    if (y + size.height > maxY && y - size.height >= padding) {
+    if (y + size.height > maxY && y - size.height >= minY) {
       top = y - size.height;
       flippedY = true;
     } else if (y + size.height > maxY) {
-      top = Math.max(padding, maxY - size.height);
+      top = Math.max(minY, maxY - size.height);
       flippedY = true;
     }
-    if (top < padding) top = padding;
+    if (top < minY) top = minY;
   }
   return { x: left, y: top, flippedX, flippedY };
 }

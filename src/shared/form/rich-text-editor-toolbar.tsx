@@ -26,7 +26,7 @@ export function RteToolbarItemTip(props: {
   if (!c) {
     return <>{props.children}</>;
   }
-  /** 默认在按钮上方；贴着视口上沿放不下时改到下方 */
+  /** 默认在按钮上方；视口或裁切容器放不下时改到下方 */
   return (
     <Tooltip
       content={c}

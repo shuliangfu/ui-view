@@ -63,7 +63,7 @@ const DROPDOWN_API: ApiRow[] = [
       "bottom | bottomLeft | bottomRight | bottomAuto | top | topLeft | topRight | auto",
     default: "bottom",
     description:
-      "下拉位置：bottom* 向下，top* 向上；bottomAuto 只在下方左右翻转；auto 按视口上下与左右空间选择",
+      "下拉位置。bottom* 优选下方，top* 优选上方，auto 与 bottomAuto 优选下方。该侧被视口或裁切容器挡住时翻到对侧，贴左右边时改为朝内对齐。",
   },
   {
     name: "disabled",
@@ -597,8 +597,7 @@ export default function NavigationDropdown() {
           <Paragraph class="text-slate-600 dark:text-slate-400">
             overlay 接受任意 JSX，不限于简单列表。可在头部放头像与用户名、用
             Divider 分割、菜单项用 Icon + 文案，全部通过 overlay 传入即可。默认
-            placement="bottom" 为正下方居中；贴边时可改用 placement="bottomAuto"
-            根据左右空间自动左/右移。可设{" "}
+            placement="bottom" 为正下方居中；贴着视口或容器边缘时会自动改到对侧，并按左右空间对齐。可设{" "}
             <code class="rounded bg-slate-100 px-1 font-mono text-xs dark:bg-slate-700">
               arrow
             </code>{" "}

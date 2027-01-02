@@ -1,7 +1,8 @@
 /**
  * Dropdown 下拉菜单（View）。
- * 桌面点击/悬停展开。`bottom*` 始终向下；`top*` 向上；`bottomAuto` 只在下方做左右翻转；`auto` 按视口空间在上/下及左/中/右间选择。
- * Esc 关闭（需 initDropdownEsc）、hover 延迟防抖。展开默认内部维护；也可传受控 `open` + `onOpenChange`（点菜单项关菜单等场景）。
+ * 桌面点击/悬停展开。声明方位是优选方向：放得下就保持，被视口或裁切容器挡住才翻到对侧，并顺带改左右对齐。
+ * `auto` / `bottomAuto` 优选下方。Esc 关闭（需 initDropdownEsc）、hover 延迟防抖。
+ * 展开默认内部维护；也可传受控 `open` + `onOpenChange`（点菜单项关菜单等场景）。
  * 浮层容器使用 **`p-1`**（四边等距）；展开时经 {@link Portal} 挂到 `document.body`，`fixed` 按视口定位，避免祖先 `overflow` 裁剪。
  */
 
@@ -20,7 +21,10 @@ import {
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
 import { computeArrowAnchorStyle } from "../../shared/feedback/pop-arrow-style.ts";
-import { layer } from "../../layer.ts";
+import {
+  flipPlacementToFit,
+  visiblePopBounds,
+} from "../../shared/feedback/popFixedStyle.ts";
 
 export type DropdownPlacement =
   | "bottom"
@@ -110,9 +114,9 @@ const ARROW_INSET_PX = 12;
 /**
  * Portal **只改变挂载节点**（通常是 `document.body`），不会自动跑到「浏览器最顶层」。
  * 和谁压谁仍然由 **层叠上下文 + z-index** 决定；若浮层未设有效 z-index，会输给带 `z-50` 的 `sticky` 顶栏。
- * 此处用**内联** z-index：宿主 Tailwind 若未扫描本包源码，`class="z-*"` 可能不进 CSS。数值见 {@link layer.dropdown}。
+ * 此处用**内联** z-index：宿主 Tailwind 若未扫描本包源码，`class="z-*"` 可能不进 CSS；数值取高以盖过常见顶栏与若干全局浮层。
  */
-const DROPDOWN_OVERLAY_ROOT_Z_INDEX = String(layer.dropdown);
+const DROPDOWN_OVERLAY_ROOT_Z_INDEX = "99999";
 
 /**
  * 触发器与浮层竖向间距（px），语义同原 `overlayEdgeGapClass`。
@@ -221,19 +225,12 @@ type ResolvedPopPlacement =
   | "topRight";
 
 /**
- * 解析后用于箭头定位的 placement：bottomAuto 时使用 {@link autoPlacement}。
+ * 还没量到浮层时用的优选方位。`auto` / `bottomAuto` 先朝下。
  */
-function resolvePlacement(
-  isAuto: boolean,
-  auto: ResolvedPopPlacement,
+function declaredDropdownPlacement(
   placement: DropdownPlacement,
 ): ResolvedPopPlacement {
-  if (isAuto) {
-    return auto;
-  }
-  if (placement === "bottomAuto" || placement === "auto") {
-    return "bottom";
-  }
+  if (placement === "bottomAuto" || placement === "auto") return "bottom";
   return placement;
 }
 
@@ -404,8 +401,10 @@ export function Dropdown(props: DropdownProps): JSXRenderable {
   const isOpen = createMemo(() =>
     isControlled() ? readControlledOpenInput(props.open) : openState.value
   );
-  /** `bottomAuto` / `auto` 时根据视口空间计算出的实际位置 */
-  const autoPlacement = createSignal<ResolvedPopPlacement>("bottom");
+  /** 量到浮层后的实际方位；未量到时保持声明侧（`auto` 先朝下） */
+  const autoPlacement = createSignal<ResolvedPopPlacement>(
+    declaredDropdownPlacement(placement),
+  );
 
   /** Portal + `fixed` 浮层的内联样式（视口坐标），展开时由 {@link computeDropdownFixedStyle} 写入 */
   const portalFixedStyle = createSignal<Record<string, string>>({});
@@ -436,42 +435,40 @@ export function Dropdown(props: DropdownProps): JSXRenderable {
   onCleanup(clearEsc);
 
   const isHover = trigger === "hover";
-  const isAuto = placement === "bottomAuto" || placement === "auto";
 
-  /** 用于 bottomAuto：测量触发元素与 overlay 后决定左/中/右 */
+  /** 测量触发元素与 overlay 后，按可见区域决定最终方位 */
   let triggerEl: HTMLElement | null = null;
   let overlayEl: HTMLElement | null = null;
   const measureAndSetAuto = () => {
     if (
-      typeof globalThis.document === "undefined" || !triggerEl || !overlayEl
+      typeof globalThis.document === "undefined" || !triggerEl || !overlayEl ||
+      typeof globalThis.window === "undefined"
     ) {
       return;
     }
     const triggerRect = triggerEl.getBoundingClientRect();
     const overlayRect = overlayEl.getBoundingClientRect();
-    const vw = globalThis.document.documentElement.clientWidth;
-    const halfW = overlayRect.width / 2;
-    const centerX = triggerRect.left + triggerRect.width / 2;
-    const spaceLeft = centerX;
-    const spaceRight = vw - centerX;
-    let horizontal: "Left" | "Right" | "" = "";
-    if (spaceLeft < halfW && spaceRight >= halfW) {
-      horizontal = "Left";
-    } else if (spaceRight < halfW && spaceLeft >= halfW) {
-      horizontal = "Right";
+    if (!(overlayRect.width > 0) || !(overlayRect.height > 0)) return;
+    const viewport = {
+      width: globalThis.window.innerWidth,
+      height: globalThis.window.innerHeight,
+    };
+    const gap = gapYPixels(arrow, autoPlacement.value);
+    const next = flipPlacementToFit(
+      declaredDropdownPlacement(placement),
+      triggerRect,
+      { width: overlayRect.width, height: overlayRect.height },
+      viewport,
+      gap,
+      0,
+      visiblePopBounds(triggerEl, 0, viewport),
+    );
+    if (
+      next === "bottom" || next === "bottomLeft" || next === "bottomRight" ||
+      next === "top" || next === "topLeft" || next === "topRight"
+    ) {
+      if (autoPlacement.value !== next) autoPlacement.value = next;
     }
-    if (placement === "auto") {
-      const vh = globalThis.document.documentElement.clientHeight;
-      const spaceBelow = vh - triggerRect.bottom;
-      const spaceAbove = triggerRect.top;
-      const goTop = spaceBelow <
-          overlayRect.height + gapYPixels(arrow, autoPlacement.value) &&
-        spaceAbove > spaceBelow;
-      autoPlacement.value =
-        ((goTop ? "top" : "bottom") + horizontal) as ResolvedPopPlacement;
-      return;
-    }
-    autoPlacement.value = ("bottom" + horizontal) as ResolvedPopPlacement;
   };
   const scheduleMeasure = () => {
     if (typeof globalThis.requestAnimationFrame === "undefined") return;
@@ -486,13 +483,9 @@ export function Dropdown(props: DropdownProps): JSXRenderable {
    */
   const alignOverlay = () => {
     if (!triggerEl || typeof globalThis.window === "undefined") return;
-    if (isAuto) measureAndSetAuto();
+    measureAndSetAuto();
     const tr = triggerEl.getBoundingClientRect();
-    const eff = resolvePlacement(
-      isAuto,
-      autoPlacement.value,
-      placement,
-    );
+    const eff = autoPlacement.value;
     portalFixedStyle.value = computeDropdownFixedStyle(tr, eff, arrow);
     if (!arrow) return;
     const panelEl = overlayEl?.querySelector("[role='menu']") as
@@ -519,31 +512,19 @@ export function Dropdown(props: DropdownProps): JSXRenderable {
    * 展开后把 Portal 浮层 `fixed` 与触发器对齐。
    * 仅依赖 `scroll` 时，部分浏览器与合成顺序会导致晚一帧才更新，**滚动跟手**感差。
    * 故在**展开期**用 `requestAnimationFrame` 自循环，每帧读 `getBoundingClientRect` 与绘制同频（约 60Hz），
-   * 对任意 `div` 滚动/窗口变化/动效下触发器移动都能跟上；`bottomAuto` 在第二帧再量浮层宽。
+   * 对任意 `div` 滚动/窗口变化/动效下触发器移动都能跟上；第二帧再量浮层，避免首帧高度为 0 时不翻转。
    */
   createEffect(() => {
     if (!isOpen() || typeof globalThis.window === "undefined") {
       portalFixedStyle.value = {};
       arrowStyle.value = {};
+      autoPlacement.value = declaredDropdownPlacement(placement);
       return;
     }
-    const effResolved = resolvePlacement(
-      isAuto,
-      autoPlacement.value,
-      placement,
-    );
-    void effResolved;
-    if (isAuto) {
-      void autoPlacement.value;
-    }
+    void autoPlacement.value;
 
     if (arrow) {
-      const seed = resolvePlacement(
-        isAuto,
-        autoPlacement.value,
-        placement,
-      );
-      arrowStyle.value = getDropdownArrowProps(seed).style;
+      arrowStyle.value = getDropdownArrowProps(autoPlacement.value).style;
     }
     alignOverlay();
 
@@ -553,7 +534,7 @@ export function Dropdown(props: DropdownProps): JSXRenderable {
     const keepAligned = () => {
       if (!running) return;
       alignOverlay();
-      if (frameIndex === 1 && isAuto && overlayEl) {
+      if (frameIndex === 1 && overlayEl) {
         scheduleMeasure();
       }
       frameIndex += 1;
@@ -703,9 +684,7 @@ export function Dropdown(props: DropdownProps): JSXRenderable {
                   overlayEl = el;
                   if (el) {
                     alignOverlay();
-                    if (isAuto) {
-                      scheduleMeasure();
-                    }
+                    scheduleMeasure();
                   }
                 }}
                 class="fixed overflow-visible"
@@ -741,11 +720,7 @@ export function Dropdown(props: DropdownProps): JSXRenderable {
                       "relative z-10 min-w-[120px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-lg p-1",
                       overlayClass,
                     );
-                  const eff = resolvePlacement(
-                    isAuto,
-                    autoPlacement.value,
-                    placement,
-                  );
+                  const eff = autoPlacement.value;
                   const panel = (
                     <div
                       key="dropdown-overlay-panel"

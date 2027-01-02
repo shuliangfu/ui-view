@@ -18,7 +18,6 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
-import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
 import { Overlay } from "../../shared/feedback/Overlay.tsx";
 import { localizedDefaults } from "../../locale.ts";
@@ -85,7 +84,7 @@ export const defaultActionSheetMessages: ActionSheetMessages =
     },
   );
 
-const Z_INDEX = layer.actionSheet;
+const Z_INDEX = 300;
 
 /**
  * 仅当存在真实 `document.body` 时设置 `overflow`

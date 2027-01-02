@@ -5,7 +5,7 @@
 import "./happy-dom-setup.ts";
 import { describe, expect, it } from "@dreamer/test";
 import { mount } from "@dreamer/view";
-import { layer, layerGap } from "../../src/layer.ts";
+import { Modal } from "../../src/desktop/feedback/Modal.tsx";
 import { RichTextEditor } from "../../src/shared/form/RichTextEditor.tsx";
 
 function turn(): Promise<void> {
@@ -38,7 +38,7 @@ describe("RichTextEditor fullscreen", () => {
       await turn();
       expect(root.classList.contains("rte-fullscreen")).toBe(true);
       expect(root.parentNode).toBe(document.body);
-      expect(root.style.zIndex).toBe(String(layer.rteFullscreen));
+      expect(root.style.zIndex).toBe("200");
       expect(Number.parseFloat(root.style.borderRadius)).toBe(0);
       const exit = document.body.querySelector(
         'button[aria-label="退出全屏"]',
@@ -59,7 +59,7 @@ describe("RichTextEditor fullscreen", () => {
   it("在弹窗里全屏时盖住遮罩", async () => {
     const modal = document.createElement("div");
     modal.setAttribute("data-ui-modal-panel", "");
-    modal.style.zIndex = String(layer.modal);
+    modal.style.zIndex = "300";
     const slot = document.createElement("div");
     modal.append(slot);
     document.body.appendChild(modal);
@@ -77,10 +77,8 @@ describe("RichTextEditor fullscreen", () => {
       if (!button) throw new Error("fullscreen button missing");
       button.click();
       await turn();
-      const above = layer.modal + layerGap.rteFullscreenAboveHost;
       expect(root.parentNode).toBe(document.body);
-      expect(root.style.zIndex).toBe(String(above));
-      expect(above).toBeGreaterThan(layer.modal);
+      expect(root.style.zIndex).toBe("320");
       const exit = document.body.querySelector(
         'button[aria-label="退出全屏"]',
       ) as HTMLButtonElement | null;
@@ -92,6 +90,43 @@ describe("RichTextEditor fullscreen", () => {
     } finally {
       stop();
       modal.remove();
+    }
+  });
+
+  it("真实弹窗里全屏盖住遮罩", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const stop = mount(
+      () => (
+        <Modal open title="编辑公司信息">
+          <RichTextEditor toolbarPreset="simple" />
+        </Modal>
+      ),
+      host,
+    );
+    try {
+      await turn();
+      await turn();
+      const panel = document.querySelector(
+        "[data-ui-modal-panel]",
+      ) as HTMLElement | null;
+      if (!panel) throw new Error("modal panel missing");
+      const root = panel.querySelector("[id$='-root']") as HTMLElement | null;
+      if (!root) throw new Error("editor root missing");
+      const button = root.querySelector(
+        'button[aria-label="全屏"]',
+      ) as HTMLButtonElement | null;
+      if (!button) throw new Error("fullscreen button missing");
+      const panelZ = Number.parseInt(panel.style.zIndex, 10);
+      button.click();
+      await turn();
+      expect(root.parentNode).toBe(document.body);
+      const editorZ = Number.parseInt(root.style.zIndex, 10);
+      expect(editorZ).toBeGreaterThan(panelZ);
+      expect(editorZ).toBe(panelZ + 20);
+    } finally {
+      stop();
+      host.remove();
     }
   });
 });

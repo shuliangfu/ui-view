@@ -1011,9 +1011,9 @@ function CascaderDropdownPanel(props: CascaderProps) {
       data-ui-cascader-root=""
       class={() =>
         twMerge(
-          /** `overflow-visible`：减轻 flex 祖先裁切多列浮层；展开时抬高以压过后序兄弟块 */
+          /** `overflow-visible`：减轻 flex 祖先裁切多列浮层；展开时略高于后序兄弟，仍低于顶栏和弹窗 */
           "relative inline-block w-full min-w-0 overflow-visible",
-          openState.value && "z-1000",
+          openState.value && "z-40",
           className,
         )}
     >

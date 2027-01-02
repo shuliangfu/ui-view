@@ -1,7 +1,7 @@
 /**
  * Tour 漫游式引导（View）。
  * 按步骤高亮目标并展示说明气泡；支持受控 `open`／`current`、四向 placement 与 `auto`、Esc／焦点与步骤切换时滚动入视。
- * `placement="auto"` 时优选下方，边挡住则朝相反方向展开。
+ * 优选方位被视口或裁切容器挡住时改到相反方向。`auto` 优选下方。
  *
  * 浮层经 Portal 挂 `document.body`，`z-index` 高于文档示例触发钮，避免「开始引导」等按钮叠在气泡／高亮之间。
  */
@@ -20,7 +20,6 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "./controlled-open.ts";
-import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "./portal-host.ts";
 import {
   commitMaybeSignal,
@@ -93,8 +92,8 @@ export interface TourProps {
   keyboard?: boolean;
 }
 
-/** 见 {@link layer.tour}。类名 `z-[1100]` 须保持字面量，供 Tailwind 扫描 */
-const TOUR_Z_INDEX = layer.tour;
+/** 高于文档站 sticky 顶栏与示例区内按钮，避免触发钮叠穿引导层 */
+const TOUR_Z_INDEX = 1100;
 
 function resolveTarget(t: TourStep["target"]): HTMLElement | null {
   try {
@@ -126,18 +125,20 @@ function tourPreferredPlacement(
 
 /**
  * 按 placement 计算气泡 fixed 坐标。
- * `auto`：优选下方，边挡住则朝相反方向（与共享 {@link flipPlacementToFit} 同规则）；
- * 写死方位保持原侧，仅在交叉轴上夹入视口，避免改掉既有示例的固定方向。
+ * 声明侧放得下就保持；被视口或目标的裁切容器挡住则朝相反方向（与 {@link flipPlacementToFit} 同规则）。
+ * `auto` 优选下方。左右放不下时再把宽度收到该侧剩余空间里。
  *
  * @param rect - 目标元素视口矩形
  * @param placement - 步骤声明的方位
  * @param size - 已测气泡尺寸；未知时用估计值
+ * @param anchor - 目标元素，用于并入裁切容器
  * @returns style 与已解析方位
  */
 function computeBubbleStyle(
   rect: DOMRect,
   placement: TourStep["placement"],
   size: PopSize = TOUR_ESTIMATED_SIZE,
+  anchor?: Element | null,
 ): { style: Record<string, string>; placement: FullPopStylePlacement } {
   const gap = TOUR_GAP_PX;
   const bw = size.width > 0 ? size.width : TOUR_ESTIMATED_SIZE.width;
@@ -147,16 +148,15 @@ function computeBubbleStyle(
   const viewport = { width: vw, height: vh };
   const popup = { width: bw, height: bh };
   const preferred = tourPreferredPlacement(placement);
-  const resolved = placement === "auto"
-    ? loadedPopFixed().flipPlacementToFit(
-      preferred,
-      rect,
-      popup,
-      viewport,
-      gap,
-      TOUR_VIEW_PADDING,
-    )
-    : preferred;
+  const resolved = loadedPopFixed().flipPlacementToFit(
+    preferred,
+    rect,
+    popup,
+    viewport,
+    gap,
+    0,
+    loadedPopFixed().visiblePopBounds(anchor, TOUR_VIEW_PADDING, viewport),
+  );
   const isVertical = resolved.startsWith("top") ||
     resolved.startsWith("bottom");
   // 仅收窄写死的左右方位，让 390 宽视口仍能把气泡留在目标右侧；上下方位和 auto 仍用原宽度。
@@ -362,7 +362,12 @@ export function Tour(props: TourProps): JSXRenderable {
       }
       : null;
     const computed = rect
-      ? computeBubbleStyle(rect, step.placement, bubbleSize.value)
+      ? computeBubbleStyle(
+        rect,
+        step.placement,
+        bubbleSize.value,
+        resolveTarget(step.target),
+      )
       : null;
     const bubbleStyle = computed ? computed.style : {
       top: "30%",

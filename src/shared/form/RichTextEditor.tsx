@@ -50,7 +50,6 @@ import {
 import { FormItemControlIdContext } from "./form-item-control-id.ts";
 
 import { getFormPortalBodyHost } from "./form-portal-host.ts";
-import { layer, rteDialogZ, rteFullscreenZ } from "../../layer.ts";
 import { isDomElement, isHtmlElement } from "../dom-guards.ts";
 import {
   applyRteFontSize,
@@ -108,18 +107,65 @@ export type {
 } from "./rich-text-editor-types.ts";
 export { defaultRichTextEditorMessages } from "./rich-text-editor-types.ts";
 
+/** 页面里全屏。低于弹窗 300，链接和图片弹层仍盖在编辑器上。 */
+const RTE_FULLSCREEN_Z = 200;
+/** 弹窗、抽屉这一档。 */
+const RTE_MODAL_Z = 300;
+/** 在浮层里全屏时，比那一层再高这么多。 */
+const RTE_FULLSCREEN_ABOVE_HOST = 20;
+/** 全屏壳抬高之后，编辑器自己的弹层再高这么多。仍低于提示 100000。 */
+const RTE_DIALOG_ABOVE_FULLSCREEN = 20;
+const RTE_POPOVER_Z = 100000;
+
+function isRteOverlayHost(el: HTMLElement): boolean {
+  return el.hasAttribute("data-ui-modal-panel") ||
+    el.hasAttribute("data-ui-layer");
+}
+
+function readRteOverlayZ(el: HTMLElement): number {
+  const inline = Number.parseInt(el.style?.zIndex ?? "", 10);
+  if (Number.isFinite(inline) && inline > 0) return inline;
+  try {
+    const computed = el.ownerDocument?.defaultView?.getComputedStyle?.(el)
+      ?.zIndex ?? "";
+    const n = Number.parseInt(computed, 10);
+    if (Number.isFinite(n) && n > 0) return n;
+  } catch {
+    /* 部分测试环境没有 getComputedStyle */
+  }
+  return RTE_MODAL_Z;
+}
+
+function rteFullscreenZ(root: HTMLElement): number {
+  let hostZ = 0;
+  let node = root.parentElement;
+  while (node) {
+    if (isRteOverlayHost(node)) hostZ = Math.max(hostZ, readRteOverlayZ(node));
+    node = node.parentElement;
+  }
+  if (hostZ < RTE_MODAL_Z) return RTE_FULLSCREEN_Z;
+  const raised = hostZ + RTE_FULLSCREEN_ABOVE_HOST;
+  const ceiling = RTE_POPOVER_Z - RTE_DIALOG_ABOVE_FULLSCREEN - 1;
+  if (raised < RTE_POPOVER_Z) return raised;
+  return ceiling > hostZ ? ceiling : raised;
+}
+
+function rteDialogZ(fullscreenZ: number): number {
+  if (fullscreenZ < RTE_MODAL_Z) return RTE_MODAL_Z;
+  return fullscreenZ + RTE_DIALOG_ABOVE_FULLSCREEN;
+}
+
 /**
  * 全屏根节点挂回原位用的占位注释。
  * 顶栏若是 flex 子项且 z-index 更高，编辑器留在正文层叠上下文里再高也盖不住。
- * 挂到 `document.body` 之前先看祖先浮层：页面里用 {@link layer.rteFullscreen}，
- * 在弹窗或抽屉里则抬到那一层遮罩之上。层级表在 `src/layer.ts`。
+ * 挂到 `document.body` 之前先看祖先浮层：页面里用 200，在弹窗或抽屉里则抬到那一层遮罩之上。
  */
 const rteFullscreenAnchors = new WeakMap<HTMLElement, Comment>();
 
 function liftRteFullscreen(root: HTMLElement): number {
   if (rteFullscreenAnchors.has(root)) {
     const current = Number.parseInt(root.style.zIndex, 10);
-    return Number.isFinite(current) ? current : layer.rteFullscreen;
+    return Number.isFinite(current) ? current : RTE_FULLSCREEN_Z;
   }
   const z = rteFullscreenZ(root);
   const parent = root.parentNode;
@@ -289,7 +335,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
    */
   const rteFullscreen = createSignal(false);
   /** 当前全屏壳的 z-index。编辑器自己的弹层要比它再高一档 */
-  const rteFullscreenLayerZ = createSignal<number>(layer.rteFullscreen);
+  const rteFullscreenLayerZ = createSignal<number>(RTE_FULLSCREEN_Z);
   /**
    * 为 true 时主区域显示 HTML 源码 `<textarea>`，与 {@link rteSourceHtml} 同步；为 false 时为 contenteditable 可视化编辑。
    */
@@ -605,7 +651,7 @@ export function RichTextEditor(props: RichTextEditorProps): JSXRenderable {
           } else {
             restoreRteFullscreen(root);
             root.classList.remove("rte-fullscreen");
-            rteFullscreenLayerZ.value = layer.rteFullscreen;
+            rteFullscreenLayerZ.value = RTE_FULLSCREEN_Z;
           }
           /** 切换后同步 signal，工具栏重绘为「退出全屏」图标与文案 */
           rteFullscreen.value = on;

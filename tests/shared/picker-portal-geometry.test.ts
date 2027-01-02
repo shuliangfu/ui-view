@@ -8,6 +8,7 @@ import {
   computePickerPortalStyle,
   PICKER_OVERLAY_ATTR,
   pinPickerPanelToViewport,
+  placeAnchoredPickerWithinBounds,
   sanitizePickerPanelMinWidth,
 } from "../../src/shared/form/picker-portal-utils.ts";
 
@@ -88,6 +89,43 @@ describe("computePickerPortalOffset", () => {
     );
     expect(pos.left).toBe(900);
     expect(pos.top).toBe(204);
+  });
+});
+
+describe("placeAnchoredPickerWithinBounds", () => {
+  it("裁切容器下沿放不下时，锚定浮层改到触发器上方", () => {
+    const clip = document.createElement("div");
+    clip.className = "overflow-hidden";
+    const trigger = document.createElement("button");
+    const panel = document.createElement("div");
+    clip.append(trigger, panel);
+    document.body.append(clip);
+    const box = (
+      left: number,
+      top: number,
+      width: number,
+      height: number,
+    ): DOMRect =>
+      ({
+        left,
+        top,
+        width,
+        height,
+        right: left + width,
+        bottom: top + height,
+        x: left,
+        y: top,
+        toJSON() {
+          return {};
+        },
+      }) as DOMRect;
+    trigger.getBoundingClientRect = () => box(20, 240, 100, 32);
+    panel.getBoundingClientRect = () => box(20, 276, 200, 200);
+    clip.getBoundingClientRect = () => box(0, 0, 400, 300);
+    placeAnchoredPickerWithinBounds(panel, trigger);
+    expect(panel.style.top).toBe("-204px");
+    expect(panel.style.marginTop).toBe("0px");
+    clip.remove();
   });
 });
 

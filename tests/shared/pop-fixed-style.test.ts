@@ -1,6 +1,7 @@
 /**
- * Shared auto-flip placement: opposite side when an edge would clip the overlay.
+ * Shared flip placement: opposite side when the viewport or a clipping container would hide the overlay.
  */
+import "./happy-dom-setup.ts";
 import { describe, expect, it } from "@dreamer/test";
 import {
   arrowAnchorOffset,
@@ -10,6 +11,7 @@ import {
   popBoxForPlacement,
   resolveAutoPopPlacement,
   resolvePointFixedPosition,
+  visiblePopBounds,
 } from "../../src/shared/feedback/popFixedStyle.ts";
 
 function rect(
@@ -47,8 +49,20 @@ describe("oppositePopPlacement", () => {
 });
 
 describe("resolveAutoPopPlacement", () => {
-  it("keeps a written placement unchanged even when it would overflow", () => {
-    const tr = rect(960, 400, 32, 24);
+  it("flips a written top to bottom when the top edge would clip", () => {
+    const tr = rect(400, 10, 40, 20);
+    const got = resolveAutoPopPlacement({
+      trigger: tr,
+      preferred: "top",
+      popup,
+      viewport,
+      gap,
+    });
+    expect(got).toBe("bottom");
+  });
+
+  it("keeps a written top when that side fits", () => {
+    const tr = rect(400, 400, 40, 24);
     const got = resolveAutoPopPlacement({
       trigger: tr,
       preferred: "top",
@@ -57,6 +71,43 @@ describe("resolveAutoPopPlacement", () => {
       gap,
     });
     expect(got).toBe("top");
+  });
+
+  it("shifts a written top toward topRight when the right edge would clip", () => {
+    const tr = rect(960, 400, 32, 24);
+    const got = resolveAutoPopPlacement({
+      trigger: tr,
+      preferred: "top",
+      popup,
+      viewport,
+      gap,
+    });
+    expect(got).toBe("topRight");
+  });
+
+  it("flips a written top when a clipping container has no room above", () => {
+    const tr = rect(200, 100, 40, 24);
+    const got = resolveAutoPopPlacement({
+      trigger: tr,
+      preferred: "top",
+      popup,
+      viewport,
+      gap,
+      bounds: { left: 0, top: 80, right: 1000, bottom: 500 },
+    });
+    expect(got).toBe("bottom");
+  });
+
+  it("returns a written placement when popup size is unknown", () => {
+    const tr = rect(400, 10, 40, 20);
+    const got = resolveAutoPopPlacement({
+      trigger: tr,
+      preferred: "bottom",
+      popup: { width: 0, height: 0 },
+      viewport,
+      gap,
+    });
+    expect(got).toBe("bottom");
   });
 
   it("returns autoPrefers when popup size is unknown", () => {
@@ -153,6 +204,23 @@ describe("resolveAutoPopPlacement", () => {
       autoPrefers: "left",
     });
     expect(got).toBe("right");
+  });
+});
+
+describe("visiblePopBounds", () => {
+  it("intersects the viewport with an overflow clipping ancestor", () => {
+    const clip = document.createElement("div");
+    clip.className = "overflow-hidden";
+    const trigger = document.createElement("button");
+    clip.append(trigger);
+    document.body.append(clip);
+    clip.getBoundingClientRect = () => rect(40, 120, 300, 160);
+    const bounds = visiblePopBounds(trigger, 8, viewport);
+    expect(bounds.left).toBe(40);
+    expect(bounds.top).toBe(120);
+    expect(bounds.right).toBe(340);
+    expect(bounds.bottom).toBe(280);
+    clip.remove();
   });
 });
 

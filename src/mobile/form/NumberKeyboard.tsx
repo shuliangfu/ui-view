@@ -19,7 +19,6 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
-import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
 import { localizedDefaults } from "../../locale.ts";
 import { uiViewText } from "../../locale.ts";
@@ -140,8 +139,8 @@ export function NumberKeyboard(props: NumberKeyboardProps): JSXRenderable {
     if (!isOpen()) return null;
     return (
       <div
-        class="fixed inset-0 flex flex-col justify-end pointer-events-auto"
-        style={{ zIndex: layer.numberKeyboard }}
+        class="fixed inset-0 z-300 flex flex-col justify-end pointer-events-auto"
+        style={{ zIndex: 300 }}
         data-ui-layer="number-keyboard"
         role="dialog"
         aria-label={uiViewText("数字键盘", "數字鍵盤", "Number keyboard")}

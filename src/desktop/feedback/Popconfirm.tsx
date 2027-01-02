@@ -6,7 +6,7 @@
  * **手写 JSX**：`open={sig.value}` 会在创建 VNode 时变成快照；须传 **`open={sig}`** 或零参 getter。
  *
  * **定位**：面板经 {@link Portal} 挂到 `document.body` 且 `position: fixed`，
- * 由 {@link computeAutoPopFixedStyle} 按 `placement` 与触发器 `getBoundingClientRect` 对齐，避免被祖先 `overflow` 裁剪。`placement` 默认 `"auto"`：优选上方，边挡住则朝相反方向展开，箭头跟随实际方位。
+ * 由 {@link computeAutoPopFixedStyle} 按 `placement` 与触发器 `getBoundingClientRect` 对齐，避免被祖先 `overflow` 裁剪。`placement` 默认 `"auto"`：优选上方；写死方位在被视口或裁切容器挡住时同样翻到对侧，箭头跟随实际方位。
  * 打开期间用 rAF 循环同步视口位置（与 {@link Popover} 一致）以随滚动/窗口变化贴住触发器。
  *
  * 根层不挂全屏遮罩；点外部由 `document` 上 `click` 冒泡关闭。
@@ -52,7 +52,7 @@ import {
 import { IconHelpCircle } from "../../shared/basic/icons/HelpCircle.tsx";
 import { localizedDefaults } from "../../locale.ts";
 
-/** 含 `auto`：优选上方，边挡住则朝相反方向展开；写死方位不翻转 */
+/** 含 `auto`：优选上方；写死方位同样在被视口或裁切容器挡住时翻到对侧 */
 export type PopconfirmPlacement = AutoPopPlacement;
 
 /** `open`：布尔快照、`Signal<boolean>`（`createSignal` 返回值）或零参 getter（与 Modal `open` 同向） */
@@ -410,6 +410,7 @@ export function Popconfirm(props: PopconfirmProps): JSXRenderable {
         popupSize.value,
         {
           autoPrefers: "top",
+          anchor: triggerEl,
         },
       );
       portalFixedStyle.value = computed.style;

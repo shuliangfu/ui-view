@@ -466,9 +466,100 @@ export const PG_CTRLS_CLS = "dp-pg-ctrls flex flex-wrap items-center gap-2";
 /** 条数文案（原 `.dp-range`） */
 export const RANGE_CLS = "dp-range dark:!text-[var(--dp-panel-muted,#cbd5e1)]";
 
-/** 全屏壳（原 `.dp-fs`）。`!z-[9999]` 须保持字面量，数值等于 layer.dataPanelFullscreen */
+/**
+ * 全屏壳（原 `.dp-fs`）。
+ * `z-[200]` 是页面全屏的兜底，须保持字面量，且不能加 `!important`。
+ * 弹窗里全屏由 {@link liftDataPanelFullscreen} 写入更高的行内 z-index。
+ */
 export const FS_CLS =
-  "dp-fs !fixed !inset-0 !z-[9999] !m-0 !box-border !h-screen !max-h-screen !w-screen !max-w-screen !overflow-auto !rounded-none !bg-white !p-3 dark:!bg-slate-900 dark:!text-[var(--dp-panel-fg,#e2e8f0)] [&_.dp-card]:!min-h-[calc(100vh-1.5rem)] [&_.dp-card]:!rounded-none";
+  "dp-fs !fixed !inset-0 z-[200] !m-0 !box-border !h-screen !max-h-screen !w-screen !max-w-screen !overflow-auto !rounded-none !bg-white !p-3 dark:!bg-slate-900 dark:!text-[var(--dp-panel-fg,#e2e8f0)] [&_.dp-card]:!min-h-[calc(100vh-1.5rem)] [&_.dp-card]:!rounded-none";
+
+/** 页面全屏。低于弹窗 300，高于顶栏。 */
+const PANEL_FULLSCREEN_Z = 200;
+/** 弹窗、抽屉这一档。 */
+const PANEL_MODAL_Z = 300;
+/** 在浮层里全屏时，比那一层再高这么多。 */
+const PANEL_ABOVE_HOST = 20;
+/** 全屏壳抬高之后，面板自己的弹窗再高这么多。仍低于提示 100000。 */
+const PANEL_DIALOG_ABOVE = 20;
+const PANEL_POPOVER_Z = 100000;
+
+const panelFullscreenAnchors = new WeakMap<HTMLElement, Comment>();
+
+function isPanelOverlayHost(el: HTMLElement): boolean {
+  return el.hasAttribute("data-ui-modal-panel") ||
+    el.hasAttribute("data-ui-layer");
+}
+
+function readPanelOverlayZ(el: HTMLElement): number {
+  const inline = Number.parseInt(el.style?.zIndex ?? "", 10);
+  if (Number.isFinite(inline) && inline > 0) return inline;
+  try {
+    const computed = el.ownerDocument?.defaultView?.getComputedStyle?.(el)
+      ?.zIndex ?? "";
+    const n = Number.parseInt(computed, 10);
+    if (Number.isFinite(n) && n > 0) return n;
+  } catch {
+    /* 部分测试环境没有 getComputedStyle */
+  }
+  return PANEL_MODAL_Z;
+}
+
+function panelFullscreenZ(root: HTMLElement): number {
+  let hostZ = 0;
+  let node = root.parentElement;
+  while (node) {
+    if (isPanelOverlayHost(node)) {
+      hostZ = Math.max(hostZ, readPanelOverlayZ(node));
+    }
+    node = node.parentElement;
+  }
+  if (hostZ < PANEL_MODAL_Z) return PANEL_FULLSCREEN_Z;
+  const raised = hostZ + PANEL_ABOVE_HOST;
+  const ceiling = PANEL_POPOVER_Z - PANEL_DIALOG_ABOVE - 1;
+  if (raised < PANEL_POPOVER_Z) return raised;
+  return ceiling > hostZ ? ceiling : raised;
+}
+
+/** 全屏时面板自己的弹窗要比全屏壳再高一档。页面全屏时仍是弹窗档 300。 */
+export function dataPanelDialogZ(fullscreenZ: number): number {
+  if (fullscreenZ < PANEL_MODAL_Z) return PANEL_MODAL_Z;
+  return fullscreenZ + PANEL_DIALOG_ABOVE;
+}
+
+/**
+ * 全屏壳挂到 `document.body`。
+ * 留在正文层叠上下文里时，顶栏或弹窗遮罩会盖住它。挂之前先看祖先浮层。
+ */
+export function liftDataPanelFullscreen(root: HTMLElement): number {
+  if (panelFullscreenAnchors.has(root)) {
+    const current = Number.parseInt(root.style.zIndex, 10);
+    return Number.isFinite(current) ? current : PANEL_FULLSCREEN_Z;
+  }
+  const z = panelFullscreenZ(root);
+  const parent = root.parentNode;
+  const anchor = document.createComment("");
+  if (parent && parent !== document.body) {
+    parent.insertBefore(anchor, root);
+  }
+  document.body.appendChild(root);
+  panelFullscreenAnchors.set(root, anchor);
+  root.style.zIndex = String(z);
+  return z;
+}
+
+/** 退出全屏：清掉行内 z-index，按占位注释挂回原位。 */
+export function restoreDataPanelFullscreen(root: HTMLElement): void {
+  const anchor = panelFullscreenAnchors.get(root);
+  if (!anchor) return;
+  panelFullscreenAnchors.delete(root);
+  root.style.zIndex = "";
+  const parent = anchor.parentNode;
+  if (parent) {
+    parent.insertBefore(root, anchor);
+    anchor.remove();
+  }
+}
 
 /** 行高：compact／comfortable／loose（原 `.dp-den-*`） */
 export function densityTableCls(

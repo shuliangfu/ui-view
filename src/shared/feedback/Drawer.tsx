@@ -20,7 +20,6 @@ import { readSignalValue, safeIsSignal } from "../safe-signal.ts";
 import { twMerge } from "tailwind-merge";
 /** 按需：单文件图标，避免经 icons/mod 拉入全表 */
 import { IconClose } from "../basic/icons/Close.tsx";
-import { layer } from "../../layer.ts";
 import { Overlay } from "./Overlay.tsx";
 import {
   createRestoreFocusScheduler,
@@ -363,7 +362,7 @@ export function Drawer(props: DrawerProps): JSXRenderable {
 
   /**
    * 抽屉 DOM：由 `createPortal(() => …)` 的 getter 重跑时与依赖同步。
-   * 层级见 {@link layer.drawer}，与弹窗同档。
+   * `z-index: 300`：与 Modal 同档。
    */
   const buildDrawerMarkup = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -379,7 +378,7 @@ export function Drawer(props: DrawerProps): JSXRenderable {
           "fixed inset-0 flex min-h-0",
           isLeft ? "justify-start" : "justify-end",
         )}
-        style={{ zIndex: layer.drawer }}
+        style={{ zIndex: 300 }}
         data-ui-layer="drawer"
         role="dialog"
         aria-modal="true"

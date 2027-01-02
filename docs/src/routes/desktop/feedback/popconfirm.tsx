@@ -90,7 +90,7 @@ const POPCONFIRM_API: ApiRow[] = [
       "auto | top | topLeft | topRight | bottom | bottomLeft | bottomRight | left | right | …",
     default: "auto",
     description:
-      "气泡相对触发器的位置。默认 auto：优选上方，边挡住则朝相反方向展开（右挡→左、上挡→下），箭头跟随实际方位。传入写死方位则不翻转。",
+      "气泡相对触发器的位置。默认 auto，优选上方。写死方位也是优选方向：该侧被浏览器视口或裁切容器挡住时改到相反方向（右挡→左、上挡→下），箭头跟随实际方位。",
   },
   {
     name: "arrow",
@@ -417,7 +417,8 @@ export default function FeedbackPopconfirm() {
             触发器贴在视口最右侧，使气泡右侧被挡住。默认{" "}
             <code class="text-xs">placement=&quot;auto&quot;</code>{" "}
             会改向左展开，取消按钮完整可见；箭头跟随实际方位。写死{" "}
-            <code class="text-xs">top</code> 等方位则保持原方向、不翻转。
+            <code class="text-xs">top</code>{" "}
+            等方位在该侧放得下时保持，被挡住时同样会翻到对侧。
           </Paragraph>
           <div class="-mr-3 sm:-mr-6 lg:-mr-10 pr-2">
             <div class="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/40 px-3 py-3">

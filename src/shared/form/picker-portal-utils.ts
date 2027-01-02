@@ -13,6 +13,7 @@ import {
   PICKER_OVERLAY_ATTR,
   pickerOverlayZIndexInline,
 } from "./picker-portal-attach.ts";
+import { visiblePopBounds } from "../feedback/popFixedStyle.ts";
 
 export { getFormPortalBodyHost };
 export {
@@ -207,6 +208,52 @@ export function computePickerPortalStyle(
     left: `${Math.round(pos.left)}px`,
     zIndex: z,
   };
+}
+
+/**
+ * 仍停在触发器旁边的绝对定位浮层：下方（或右侧）被视口或裁切容器挡住时改到上方，并水平收回可见区域。
+ * 视口 `fixed` 模式走 {@link computePickerPortalStyle}，不要再调用本函数。
+ *
+ * @param panel - 浮层根
+ * @param trigger - 触发器；没有则不改样式
+ */
+export function placeAnchoredPickerWithinBounds(
+  panel: HTMLElement,
+  trigger: HTMLElement | null,
+): void {
+  if (trigger == null || !panel.isConnected) return;
+  const tr = trigger.getBoundingClientRect();
+  const pr = panel.getBoundingClientRect();
+  const h = pr.height || panel.offsetHeight;
+  const w = pr.width || panel.offsetWidth;
+  if (!(h > 0) || !(tr.width > 0 || tr.height > 0)) return;
+  const margin = 4;
+  const bounds = visiblePopBounds(trigger, 8);
+  const belowBottom = tr.bottom + margin + h;
+  const aboveTop = tr.top - margin - h;
+  const overflowBelow = Math.max(0, belowBottom - bounds.bottom);
+  const overflowAbove = Math.max(0, bounds.top - aboveTop);
+  if (overflowBelow > 0 && overflowAbove < overflowBelow) {
+    panel.style.top = `${Math.round(-(h + margin))}px`;
+    panel.style.bottom = "auto";
+    panel.style.marginTop = "0px";
+  } else {
+    panel.style.removeProperty("top");
+    panel.style.removeProperty("bottom");
+    panel.style.removeProperty("margin-top");
+  }
+  if (!(w > 0)) return;
+  const usable = Math.max(0, bounds.right - bounds.left);
+  if (usable > 0 && w >= usable * 0.95) {
+    panel.style.removeProperty("left");
+    return;
+  }
+  let shift = 0;
+  const panelRight = tr.left + w;
+  if (panelRight > bounds.right) shift -= panelRight - bounds.right;
+  if (tr.left + shift < bounds.left) shift += bounds.left - (tr.left + shift);
+  if (Math.abs(shift) > 0.5) panel.style.left = `${Math.round(shift)}px`;
+  else panel.style.removeProperty("left");
 }
 
 /**
@@ -1158,11 +1205,33 @@ export function registerPickerFixedOverlayPositionAndOutsideClick(
       unpin(opts);
     };
   } else {
-    /** 避免上次 fixed 会话残留的 inline 覆盖 CSS 锚定 */
+    /** 避免上次 fixed 会话残留的 inline 覆盖 CSS 锚定；随后按可见区域决定朝上还是朝下 */
     panel.style.removeProperty("top");
     panel.style.removeProperty("left");
     panel.style.removeProperty("z-index");
-    anchorScrollSlot.dispose = null;
+    const sync = (): void => {
+      placeAnchoredPickerWithinBounds(panel, triggerRef.current);
+    };
+    sync();
+    let layoutRaf = 0;
+    if (typeof raf === "function") {
+      layoutRaf = raf.call(globalThis, () => {
+        layoutRaf = 0;
+        if (!panel.isConnected) return;
+        sync();
+      });
+    }
+    const unsubAnchor = subscribePickerAnchorScrollAndResize(
+      triggerRef.current,
+      sync,
+    );
+    anchorScrollSlot.dispose = () => {
+      if (layoutRaf !== 0 && typeof caf === "function") {
+        caf.call(globalThis, layoutRaf);
+        layoutRaf = 0;
+      }
+      unsubAnchor();
+    };
   }
 
   outsideSlot.dispose = disposeOutside;

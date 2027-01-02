@@ -2,7 +2,7 @@
  * Popover 弹出面板（View）。
  * 桌面常用：默认悬停触发，也可 `trigger="click"` 点击开关；显示带标题的面板；支持 placement、箭头。
  * 展开默认内部维护，也可传受控 `open` + `onOpenChange`；`disabled` 时不响应触发并收起。
- * `placement="auto"` 时优选上方，边挡住则朝相反方向展开，箭头跟随实际方位。
+ * 优选方位被浏览器视口或裁切容器挡住时改到相反方向，箭头跟随实际方位。`auto` 优选上方。
  * 浮层经 {@link Portal} 挂到 `document.body` 且 `position: fixed`，与触发器视口坐标对齐，避免被祖先 `overflow` 裁剪；
  * 显示期间用 `requestAnimationFrame` 持续同步 `getBoundingClientRect`（与 Popconfirm、Dropdown 的 body + fixed 浮层策略一致）以跟滚动同帧。
  */
@@ -36,7 +36,7 @@ import {
   popFixedStyle,
 } from "../../shared/feedback/pop-fixed-load.ts";
 
-/** 含 `auto`：优选上方并在贴边时翻转；写死方位不翻转 */
+/** 含 `auto`：优选上方；写死方位同样在被视口或裁切容器挡住时翻到对侧 */
 export type PopoverPlacement = AutoPopPlacement;
 
 export interface PopoverProps {
@@ -44,7 +44,7 @@ export interface PopoverProps {
   title?: string | null;
   /** 面板内容 */
   content: string | unknown;
-  /** 气泡位置，默认 `"top"`；传 `"auto"` 时优选上方，边挡住则朝相反方向展开，箭头跟随实际方位 */
+  /** 气泡位置，默认 `"top"`。该侧被视口或裁切容器挡住时改到相反方向；`auto` 优选上方 */
   placement?: PopoverPlacement;
   /** 触发元素（子节点） */
   children?: unknown;
@@ -250,6 +250,7 @@ export function Popover(props: PopoverProps): JSXRenderable {
         popupSize.value,
         {
           autoPrefers: "top",
+          anchor: triggerEl,
         },
       );
       portalFixedStyle.value = computed.style;

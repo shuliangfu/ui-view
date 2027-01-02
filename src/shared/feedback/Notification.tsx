@@ -27,7 +27,6 @@ import type {
   NotificationType,
 } from "./notification-store.ts";
 import { closeNotification, notificationList } from "./notification-store.ts";
-import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "./portal-host.ts";
 import { localizedDefaults } from "../../locale.ts";
 
@@ -159,8 +158,8 @@ const placementContainerClasses: Record<NotificationPlacement, string> = {
   "bottom-left": "bottom-4 left-4 pr-4 items-start",
 };
 
-/** 见 {@link layer.notification} */
-const NOTIFICATION_Z_INDEX = layer.notification;
+/** 与 Toast/Message 同级最高层级 */
+const NOTIFICATION_Z_INDEX = 2147483647;
 
 /**
  * 同一 placement 的通知。`key` 优先用业务 key，同 key 替换只重画这一条。

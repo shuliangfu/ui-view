@@ -17,7 +17,6 @@ import {
   type ControlledOpenInput,
   readControlledOpenInput,
 } from "../../shared/feedback/controlled-open.ts";
-import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "../../shared/feedback/portal-host.ts";
 import { localizedDefaults } from "../../locale.ts";
 
@@ -92,8 +91,8 @@ export function ShareSheet(props: ShareSheetProps): JSXRenderable {
     if (!isOpen()) return null;
     return (
       <div
-        class="fixed inset-0 flex flex-col justify-end pointer-events-auto"
-        style={{ zIndex: layer.shareSheet }}
+        class="fixed inset-0 z-300 flex flex-col justify-end pointer-events-auto"
+        style={{ zIndex: 300 }}
         data-ui-layer="share-sheet"
         role="dialog"
         aria-modal="true"

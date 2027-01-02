@@ -46,9 +46,6 @@ export {
 } from "./Alert.tsx";
 export type { AlertProps, AlertType } from "./Alert.tsx";
 
-export { layer, layerGap, rteDialogZ, rteFullscreenZ } from "../../layer.ts";
-export type { LayerName } from "../../layer.ts";
-
 export { Drawer } from "./Drawer.tsx";
 export type {
   DrawerOpenInput,

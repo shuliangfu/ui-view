@@ -12,6 +12,7 @@ import {
   createRenderEffect,
   createSignal,
   type JSXRenderable,
+  onCleanup,
   onMount,
   type Signal,
   useContext,
@@ -255,7 +256,8 @@ function takeMarkdownEditorActiveTab(
 }
 
 /**
- * Markdown 工具栏悬停说明：Tooltip 默认 Portal + `fixed`；全屏时用 `overlayClass` 抬高 z-index；`placement="top"` 为产品约定。
+ * Markdown 工具栏悬停说明：Tooltip 默认 Portal + `fixed`；全屏时用 `overlayClass` 抬高 z-index。
+ * `placement="top"` 仍优选上方；被视口或裁切容器挡住时改到下方。
  *
  * @param props.content - 提示文案
  * @param props.children - 触发器子节点
@@ -591,6 +593,79 @@ const previewProseCls =
 const MD_CHAR_COUNT_BADGE_CLS =
   "pointer-events-none absolute bottom-2 left-2 z-10 rounded border border-slate-200/80 bg-white/90 px-1.5 py-0.5 text-left text-xs text-slate-600 shadow-sm backdrop-blur-sm dark:border-slate-600/80 dark:bg-slate-950/90 dark:text-slate-400";
 
+/** 页面里全屏。低于弹窗 300。 */
+const MD_FULLSCREEN_Z = 200;
+/** 弹窗、抽屉这一档。 */
+const MD_MODAL_Z = 300;
+/** 在浮层里全屏时，比那一层再高这么多。 */
+const MD_FULLSCREEN_ABOVE_HOST = 20;
+/** 全屏之上还要给提示留出位置。 */
+const MD_POPOVER_Z = 100000;
+
+function isMdOverlayHost(el: HTMLElement): boolean {
+  return el.hasAttribute("data-ui-modal-panel") ||
+    el.hasAttribute("data-ui-layer");
+}
+
+function readMdOverlayZ(el: HTMLElement): number {
+  const inline = Number.parseInt(el.style?.zIndex ?? "", 10);
+  if (Number.isFinite(inline) && inline > 0) return inline;
+  try {
+    const computed = el.ownerDocument?.defaultView?.getComputedStyle?.(el)
+      ?.zIndex ?? "";
+    const n = Number.parseInt(computed, 10);
+    if (Number.isFinite(n) && n > 0) return n;
+  } catch {
+    /* 部分测试环境没有 getComputedStyle */
+  }
+  return MD_MODAL_Z;
+}
+
+function mdFullscreenZ(root: HTMLElement): number {
+  let hostZ = 0;
+  let node = root.parentElement;
+  while (node) {
+    if (isMdOverlayHost(node)) hostZ = Math.max(hostZ, readMdOverlayZ(node));
+    node = node.parentElement;
+  }
+  if (hostZ < MD_MODAL_Z) return MD_FULLSCREEN_Z;
+  const raised = hostZ + MD_FULLSCREEN_ABOVE_HOST;
+  const ceiling = MD_POPOVER_Z - MD_FULLSCREEN_ABOVE_HOST - 1;
+  if (raised < MD_POPOVER_Z) return raised;
+  return ceiling > hostZ ? ceiling : raised;
+}
+
+/** 全屏根节点挂回原位用的占位注释。 */
+const mdFullscreenAnchors = new WeakMap<HTMLElement, Comment>();
+
+function liftMdFullscreen(root: HTMLElement): void {
+  if (mdFullscreenAnchors.has(root)) return;
+  const z = mdFullscreenZ(root);
+  const parent = root.parentNode;
+  const anchor = document.createComment("");
+  if (parent && parent !== document.body) {
+    parent.insertBefore(anchor, root);
+  }
+  document.body.appendChild(root);
+  mdFullscreenAnchors.set(root, anchor);
+  root.style.zIndex = String(z);
+  /** 全屏铺满视口，圆角会把顶边裁出缺口；退出时清掉 */
+  root.style.borderRadius = "0";
+}
+
+function restoreMdFullscreen(root: HTMLElement): void {
+  const anchor = mdFullscreenAnchors.get(root);
+  if (!anchor) return;
+  mdFullscreenAnchors.delete(root);
+  root.style.zIndex = "";
+  root.style.borderRadius = "";
+  const parent = anchor.parentNode;
+  if (parent) {
+    parent.insertBefore(root, anchor);
+    anchor.remove();
+  }
+}
+
 export function MarkdownEditor(props: MarkdownEditorProps): JSXRenderable {
   /** 须在解构前取 props，保证 `id` / `value`（Signal）与文档实例稳定对齐 */
   const activeTab = takeMarkdownEditorActiveTab(props);
@@ -642,8 +717,12 @@ export function MarkdownEditor(props: MarkdownEditorProps): JSXRenderable {
       "[&_button]:p-2 [&_button]:min-w-[32px] [&_button]:min-h-[32px] [&_button]:text-base [&_textarea]:px-4 [&_textarea]:py-2.5 [&_textarea]:text-base",
   };
 
-  /** 全屏时用于切换 `md-editor-fullscreen` 的根容器 */
+  /** 全屏时用于切换 `md-editor-fullscreen` 的根容器。根节点保持稳定，避免全屏切换时整段重建。 */
   const rootRef = createRef<HTMLDivElement>(null);
+  onCleanup(() => {
+    const el = rootRef.current;
+    if (el) restoreMdFullscreen(el);
+  });
   /** 与 RTE `rteFullscreen` 同理：同步全屏态以切换图标与 Tooltip */
   const mdFullscreen = createSignal(false);
   /** 稳定 DOM id，供全屏等逻辑挂载根节点（无 `id` prop 时生成唯一值） */
@@ -879,13 +958,21 @@ export function MarkdownEditor(props: MarkdownEditorProps): JSXRenderable {
   };
 
   /**
-   * 切换根节点全屏类名（与 RTE `fullscreen` 命令一致思路）。
+   * 切换全屏：页面里挂到 body、z-index 200；在弹窗或抽屉里则抬到那一层遮罩之上。
+   * 根节点不放进会随全屏信号重跑的子树，否则类名和挂载会被重建清掉。
    */
   const toggleMdFullscreen = () => {
     const el = rootRef.current;
     if (el == null) return;
-    el.classList.toggle("md-editor-fullscreen");
-    mdFullscreen.value = el.classList.contains("md-editor-fullscreen");
+    const on = !el.classList.contains("md-editor-fullscreen");
+    if (on) {
+      el.classList.add("md-editor-fullscreen");
+      liftMdFullscreen(el);
+    } else {
+      restoreMdFullscreen(el);
+      el.classList.remove("md-editor-fullscreen");
+    }
+    mdFullscreen.value = on;
   };
 
   /**
@@ -893,7 +980,22 @@ export function MarkdownEditor(props: MarkdownEditorProps): JSXRenderable {
    * 若整段 `return () =>` 作为组件返回值，会与 `insert` 同层展平，切换 tab 或全屏可能被重置。
    */
   return (
-    <div class="contents">
+    <div
+      ref={rootRef}
+      id={editorRootDomId}
+      class={twMerge(
+        "group/md-editor relative flex min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600",
+        !hideFocusRing &&
+          "has-[textarea:focus]:border-blue-500 dark:has-[textarea:focus]:border-blue-400",
+        /**
+         * `z-[200]` 是页面全屏的兜底，须保持字面量。
+         * 弹窗里全屏由 lift 写入更高的行内 z-index，盖过这个类。
+         */
+        "[&.md-editor-fullscreen]:fixed [&.md-editor-fullscreen]:inset-0 [&.md-editor-fullscreen]:z-[200] [&.md-editor-fullscreen]:rounded-none [&.md-editor-fullscreen]:bg-white [&.md-editor-fullscreen]:dark:bg-slate-900 [&.md-editor-fullscreen]:flex [&.md-editor-fullscreen]:flex-col",
+        mdSizeRoot[size],
+        className,
+      )}
+    >
       {() => {
         const tab = activeTab.value;
         const wide = isMdUp.value;
@@ -1059,18 +1161,7 @@ export function MarkdownEditor(props: MarkdownEditorProps): JSXRenderable {
           : null;
 
         return (
-          <div
-            ref={rootRef}
-            id={editorRootDomId}
-            class={twMerge(
-              "group/md-editor relative flex min-h-0 flex-col overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600",
-              !hideFocusRing &&
-                "has-[textarea:focus]:border-blue-500 dark:has-[textarea:focus]:border-blue-400",
-              "[&.md-editor-fullscreen]:fixed [&.md-editor-fullscreen]:inset-0 [&.md-editor-fullscreen]:z-9999 [&.md-editor-fullscreen]:border-0 [&.md-editor-fullscreen]:bg-white [&.md-editor-fullscreen]:dark:bg-slate-900 [&.md-editor-fullscreen]:flex [&.md-editor-fullscreen]:flex-col",
-              mdSizeRoot[size],
-              className,
-            )}
-          >
+          <>
             {showToolbar && (
               <div
                 class={twMerge(
@@ -1212,7 +1303,7 @@ export function MarkdownEditor(props: MarkdownEditorProps): JSXRenderable {
               )}
               {previewPane}
             </div>
-          </div>
+          </>
         );
       }}
     </div>

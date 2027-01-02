@@ -71,7 +71,7 @@ export interface FloatButtonProps {
   class?: string;
   /** 距边偏移，默认 24 */
   offset?: number;
-  /** z-index，默认 280 */
+  /** z-index，默认 160：高于顶栏，低于页面全屏 200 和弹窗 300 */
   zIndex?: number;
 }
 
@@ -133,7 +133,7 @@ export function FloatButton(props: FloatButtonProps): JSXRenderable {
     badge,
     class: className,
     offset = 24,
-    zIndex = 280,
+    zIndex = 160,
     "aria-label": ariaLabelProp,
   } = props;
   const ariaLabel = ariaLabelProp ?? m.label;

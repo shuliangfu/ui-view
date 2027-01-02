@@ -26,7 +26,7 @@ const API: DocsApiTableRow[] = [
     type: "TourStep[]",
     default: "-",
     description:
-      "步骤（title／description／target／placement）。placement 含 auto：优选下方，边挡住则朝相反方向展开。",
+      "步骤（title／description／target／placement）。placement 的声明侧放得下就保持；被视口或裁切容器挡住则朝相反方向。auto 优选下方。",
   },
   {
     name: "current",

@@ -593,6 +593,7 @@ import {
   Btn,
   CARD_STYLE,
   CELL_EDIT_CLS,
+  dataPanelDialogZ,
   type DataTitleType,
   densityTableCls,
   ED_WRAP_CLS,
@@ -602,6 +603,7 @@ import {
   ICON_BTN,
   inlineEditorInputWidthStyle,
   JUMP_CLS,
+  liftDataPanelFullscreen,
   onServer,
   panelHandles,
   PG_CLS,
@@ -613,6 +615,7 @@ import {
   RANGE_CLS,
   readDataPanelPrefs,
   refreshers,
+  restoreDataPanelFullscreen,
   ROW_CLS,
   SWITCH_ANIM_MS,
   TABLE_WRAP_BELOW_ALERT_CLS,
@@ -957,6 +960,9 @@ export function DataPanel(props: PanelProps): JSXRenderable {
   /** 密度菜单受控开闭：选后写 false，避免仅靠 __lastDropdownClose／冒泡关不掉 */
   const densityOpen = createSignal(false);
   const panelFs = createSignal(false);
+  /** 全屏壳当前 z-index。页面 200；在弹窗或抽屉里为宿主再加 20。 */
+  const panelLayerZ = createSignal(200);
+  let panelShell: HTMLElement | null = null;
   const alertState = createDataAlertState();
   const noticeBarState = createDataNoticeBarState();
   const selected = createSignal<string[]>([]);
@@ -1723,12 +1729,28 @@ export function DataPanel(props: PanelProps): JSXRenderable {
   // ---- 密度 / 全屏 / 复制
   function applyFullscreenChrome(on: boolean): void {
     panelFs.value = on;
+    const el = panelShell;
+    if (el) {
+      if (on) panelLayerZ.value = liftDataPanelFullscreen(el);
+      else {
+        restoreDataPanelFullscreen(el);
+        panelLayerZ.value = 200;
+      }
+    }
     try {
       if (g.document?.body) {
         g.document.body.style.overflow = on ? "hidden" : "";
       }
     } catch { /* ignore */ }
   }
+  /** 面板自己的弹窗：调用方传入的 z-index 与全屏壳之上一档，取较大值。 */
+  const panelModalZ = (
+    passed: number | (() => number) | undefined,
+  ): number => {
+    const need = dataPanelDialogZ(panelLayerZ.value);
+    const n = typeof passed === "function" ? passed() : passed;
+    return n != null && Number.isFinite(n) ? Math.max(n, need) : need;
+  };
   /** 用户切换全屏：写 UI + 持久化；卸载清理勿走此函数以免抹掉已存偏好 */
   function setPanelFullscreen(on: boolean): void {
     applyFullscreenChrome(on);
@@ -4773,6 +4795,9 @@ export function DataPanel(props: PanelProps): JSXRenderable {
   return (
     <div class="contents" data-testid={`panel-${key}`}>
       <div
+        ref={(el: HTMLElement | null) => {
+          if (el) panelShell = el;
+        }}
         class={() => (panelFs.value ? FS_CLS : "")}
         data-dp-shell={key}
         data-testid="dp-shell"
@@ -4904,6 +4929,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
         keyboard
         destroyOnClose
         {...props.form?.modal}
+        zIndex={() => panelModalZ(props.form?.modal?.zIndex)}
         open={formOpen}
         title={() => {
           const ft = props.form?.title;
@@ -4925,6 +4951,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
           keyboard
           destroyOnClose
           {...props.search?.modal}
+          zIndex={() => panelModalZ(props.search?.modal?.zIndex)}
           open={searchOpen}
           title={() => {
             const st = props.search?.title;
@@ -4944,6 +4971,7 @@ export function DataPanel(props: PanelProps): JSXRenderable {
         keyboard
         destroyOnClose
         {...props.view?.modal}
+        zIndex={() => panelModalZ(props.view?.modal?.zIndex)}
         open={() => viewRow.value !== null}
         title={() => {
           const vt = props.view?.title;

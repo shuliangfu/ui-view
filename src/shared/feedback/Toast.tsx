@@ -17,7 +17,6 @@ import { createPortal } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
 import type { ToastItem, ToastType } from "./toast-store.ts";
 import { toastList } from "./toast-store.ts";
-import { layer } from "../../layer.ts";
 import { getBrowserBodyPortalHost } from "./portal-host.ts";
 import { localizedDefaults } from "../../locale.ts";
 
@@ -141,7 +140,7 @@ function ToastStack(props: { label: string }): JSXRenderable {
   return (
     <div
       class="fixed inset-0 pointer-events-none flex flex-col"
-      style={{ zIndex: layer.toast }}
+      style={{ zIndex: 2147483647 }}
       aria-live="polite"
       aria-label={props.label}
     >

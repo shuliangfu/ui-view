@@ -11,7 +11,6 @@ import { type MaybeSignal, readMaybeSignal } from "../form/maybe-signal.ts";
 import { IconChevronUp } from "../basic/icons/ChevronUp.tsx";
 import { isHtmlElement } from "../dom-guards.ts";
 import { localizedDefaults } from "../../locale.ts";
-import { layer } from "../../layer.ts";
 
 /** 滚动目标：不传为 window；传字符串为 document.querySelector 选择器；传函数返回元素 */
 export type BackTopTarget = (() => Element | null) | string | Element | null;
@@ -208,7 +207,7 @@ export function BackTop(props: BackTopProps): JSXRenderable {
         position: "fixed",
         right: `${right}px`,
         bottom: `${bottom}px`,
-        zIndex: layer.backTop,
+        zIndex: 100,
         transition:
           globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
             ? "none"

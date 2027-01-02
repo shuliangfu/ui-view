@@ -53,7 +53,6 @@ import {
   untrack,
 } from "@dreamer/view";
 import { twMerge } from "tailwind-merge";
-import { layer } from "../../layer.ts";
 import { Overlay } from "../../shared/feedback/Overlay.tsx";
 import {
   type ControlledOpenInput,
@@ -299,10 +298,11 @@ export interface ModalProps {
   /** 额外 class（作用于弹层盒子） */
   class?: string;
   /**
-   * 遮罩根节点的 z-index。不传时普通弹窗用 {@link layer.modal}，弹窗自身全屏用 {@link layer.modalFullscreen}。
-   * 传入时取二者较大值，避免调用方把全屏弹窗压到配置档下面。
+   * 遮罩根节点的 z-index。不传时普通弹窗 300，弹窗自身全屏 9999。
+   * 传入数字或取值函数时取二者较大值，避免调用方把全屏弹窗压到 9999 下面。
+   * 取值函数在弹层重绘时调用，全屏壳抬高后弹窗能跟着抬。
    */
-  zIndex?: number;
+  zIndex?: number | (() => number);
   /** 多语言/自定义文案；未传字段走 {@link defaultModalMessages} */
   messages?: Partial<ModalMessages>;
 }
@@ -1159,8 +1159,9 @@ export function Modal(props: ModalProps): JSXRenderable {
       ? "rounded-none"
       : "rounded-xl min-w-0 overflow-hidden";
     const showHeaderActions = fullscreenable || closable;
-    const baseZ = isFullscreen ? layer.modalFullscreen : layer.modal;
-    const passedZ = props.zIndex;
+    const baseZ = isFullscreen ? 9999 : 300;
+    const rawZ = props.zIndex;
+    const passedZ = typeof rawZ === "function" ? rawZ() : rawZ;
     const wrapZ = passedZ != null && Number.isFinite(passedZ)
       ? Math.max(baseZ, passedZ)
       : baseZ;

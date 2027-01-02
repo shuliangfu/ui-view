@@ -6,10 +6,7 @@
  * **命令式**：`toast.*`、`message.*`、`notification.open/close/destroy` 等；需在根节点挂载对应 `*Container`。Portal 依赖 `document.body` 时见各容器实现说明。
  *
  * @see {@link ./Modal.tsx} 模态框行为说明
- * 浮层层级见 {@link ../../layer.ts}，桌面和移动端共用。
  */
-export { layer, layerGap, rteDialogZ, rteFullscreenZ } from "../../layer.ts";
-export type { LayerName } from "../../layer.ts";
 export { defaultToastMessages, ToastContainer } from "./Toast.tsx";
 export { toast } from "./toast-store.ts";
 export type { ToastItem, ToastPlacement, ToastType } from "./toast-store.ts";

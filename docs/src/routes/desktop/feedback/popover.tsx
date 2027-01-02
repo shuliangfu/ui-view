@@ -36,7 +36,7 @@ const POPOVER_API: ApiRow[] = [
     type: "auto | top | right | bottom | left | …",
     default: "top",
     description:
-      "气泡位置。传 auto 时优选上方，边挡住则朝相反方向展开（右挡→左、上挡→下），箭头跟随实际方位。写死方位不翻转。",
+      "气泡位置。auto 优选上方。写死方位也是优选方向：该侧被浏览器视口或裁切容器挡住时改到相反方向（上挡→下、右挡→左），箭头跟随实际方位。",
   },
   { name: "children", type: "unknown", default: "-", description: "触发元素" },
   {
